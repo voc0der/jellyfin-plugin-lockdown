@@ -7,6 +7,15 @@
     "owner": "voc0der",
     "overview": "Authentication for the endpoints Jellyfin leaves open",
     "imageUrl": "https://raw.githubusercontent.com/voc0der/jellyfin-plugin-lockdown/main/icon.png",
-    "versions": []
+    "versions": [
+      {
+        "version": "1.0.0.1",
+        "changelog": "## What's Changed\n\n- feat: add the Lockdown plugin (#1) (608a7a4)\n- chore: initialize repository (d9adb7d)\n",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/voc0der/jellyfin-plugin-lockdown/releases/download/1.0.0.1/lockdown_1.0.0.1.zip",
+        "checksum": "5e620a8a9b56887ce6105274e340f348",
+        "timestamp": "2026-12-25T01:51:25Z"
+      }
+    ]
   }
 ]

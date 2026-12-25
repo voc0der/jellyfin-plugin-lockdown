@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Lockdown</title>
+</head>
+<body>
+    <div id="LockdownConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+         data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <style>
+                #LockdownConfigPage .lockdownNotice { margin: 0 0 1em; padding: 0.8em 1em; border-left: 0.3em solid #cc3333; background: rgba(204, 51, 51, 0.15); }
+                #LockdownConfigPage .lockdownBad { color: #ff6b6b; font-weight: bold; }
+                #LockdownConfigPage .lockdownModule { margin: 0 0 1.6em; }
+                #LockdownConfigPage .lockdownScroll { overflow-x: auto; }
+                #LockdownConfigPage table { width: 100%; border-collapse: collapse; }
+                #LockdownConfigPage th, #LockdownConfigPage td { padding: 0.4em 1em 0.4em 0; text-align: left; vertical-align: top; }
+                #LockdownConfigPage td { overflow-wrap: anywhere; min-width: 5em; }
+                /* An address broken in the middle of a number reads as another one. */
+                #lockdownActivity td:nth-child(4) { white-space: nowrap; }
+            </style>
+            <div class="content-primary">
+                <div id="lockdownNotices" role="status"></div>
+                <form id="LockdownConfigForm" onsubmit="return window.LockdownConfigSubmit(event);">
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">Lockdown</h2>
+                        <p>
+                            Jellyfin serves some endpoints to anyone who knows the address. Each module below protects a group
+                            of them. Start with Log only, use your clients for a few days, and read the activity table before
+                            choosing anything stricter.
+                        </p>
+                        <p>Lockdown does not make a server safe to put on the internet by itself.</p>
+                        <div>
+                            <button is="emby-button" type="button" class="raised" data-preset="off"><span>Everything off</span></button>
+                            <button is="emby-button" type="button" class="raised" data-preset="log"><span>Log only</span></button>
+                            <button is="emby-button" type="button" class="raised" data-preset="recommended"><span>Recommended</span></button>
+                            <button is="emby-button" type="button" class="raised" data-preset="everything"><span>Everything</span></button>
+                        </div>
+                        <div id="lockdownPresetNote" class="fieldDescription" role="status">These only fill in the form. Nothing changes until you save.</div>
+                    </div>
+
+                    <div id="lockdownModules"></div>
+
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">Exempt networks</h2>
+                        <p>
+                            Requests from these networks are not checked. Leave both empty unless a device needs it, such as a
+                            DLNA player. Write one network per line, as 192.168.1.0/24 or fd00::/8, or a single address.
+                        </p>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="txtMediaExemptNetworks">Media</label>
+                            <textarea id="txtMediaExemptNetworks" class="emby-input" rows="3" spellcheck="false"></textarea>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="txtImageExemptNetworks">Images</label>
+                            <textarea id="txtImageExemptNetworks" class="emby-input" rows="3" spellcheck="false"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">Pre-login allow list</h2>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="txtLoginNetworks">Networks</label>
+                            <textarea id="txtLoginNetworks" class="emby-input" rows="3" spellcheck="false"></textarea>
+                            <div class="fieldDescription">
+                                The pre-login modules on Restrict to networks answer only these, and those on Log only record
+                                requests from anywhere else. One per line, as above. <span id="lockdownYourAddress"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">Playback access</h2>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="txtGrantHours">Hours</label>
+                            <input id="txtGrantHours" type="number" is="emby-input" min="1" max="168" step="1" required />
+                            <div class="fieldDescription">
+                                Some players do not send a login, so Lockdown lets them fetch what they were just given to play.
+                                Most stay allowed for as long as they keep playing. Clients on the list below must finish within
+                                this time, counted from when playback starts. It ends within 30 seconds of the user signing out.
+                            </div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="txtSignedTagClients">Clients that get a signed tag</label>
+                            <textarea id="txtSignedTagClients" class="emby-input" rows="3" spellcheck="false"></textarea>
+                            <div class="fieldDescription">
+                                For clients that send nothing else, such as the official Android TV app. One per line: the start of
+                                the name shown under Dashboard, Devices. Do not add Swiftfin, which compares these tags.
+                            </div>
+                        </div>
+                        <div>
+                            <button id="btnLockdownRotate" is="emby-button" type="button" class="raised"><span>Rotate key</span></button>
+                            <div class="fieldDescription">
+                                Ends every signed tag at once. Videos playing on those clients stop at the next seek, and work again when reopened.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">Recent sign-ins</h2>
+                        <label class="emby-checkbox-label">
+                            <input id="chkAllowRecentLogins" type="checkbox" is="emby-checkbox" />
+                            <span>Let in players that send nothing, if someone was signed in at their address</span>
+                        </label>
+                        <div class="fieldDescription">
+                            Players opened from Android TV or Wholphin need this: their addresses say nothing about who is asking. They
+                            get what a user who was signed in there may see. So does everyone else behind the same public address, such as
+                            a whole household, office or mobile network.
+                        </div>
+                        <div class="inputContainer" style="margin-top: 1em;">
+                            <label class="inputLabel inputLabelUnfocused" for="txtRecentLoginMinutes">Minutes since the user's last request</label>
+                            <input id="txtRecentLoginMinutes" type="number" is="emby-input" min="1" max="1440" step="1" required />
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 2em;">
+                        <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                    </div>
+                </form>
+
+                <div class="verticalSection" style="margin-top: 2em;">
+                    <h2 class="sectionTitle">Activity</h2>
+                    <p>
+                        The last 500 kinds of request that were blocked, or would have been. This list is lost when Jellyfin restarts.
+                        <button id="btnLockdownRefresh" is="emby-button" type="button" class="raised"><span>Refresh</span></button>
+                    </p>
+                    <div id="lockdownActivity" class="lockdownScroll"></div>
+                </div>
+
+                <div class="verticalSection" style="margin-top: 2em;">
+                    <h2 class="sectionTitle">Unclassified open endpoints</h2>
+                    <p>
+                        These also answer without a login, and no module covers them. Some have to, and some check for one
+                        themselves. Lockdown does not block them.
+                    </p>
+                    <div id="lockdownOpen" class="lockdownScroll"></div>
+                </div>
+            </div>
+        </div>
+        <script type="text/javascript">
+        (function () {
+            var page = document.getElementById('LockdownConfigPage');
+            var status = null;
+
+            var modeNames = {
+                Off: 'Off',
+                LogOnly: 'Log only',
+                Enforce: 'Enforce',
+                RequireTag: 'Require an image tag',
+                RequireLogin: 'Require a login',
+                Trim: 'Trim',
+                Hide: 'Hide',
+                RestrictToNetworks: 'Restrict to networks'
+            };
+
+            var groups = [
+                { id: 'Media', name: 'Media', text: 'Files that clients play.' },
+                {
+                    id: 'Images',
+                    name: 'Images',
+                    text: 'Jellyfin puts an image tag in the address of each picture it tells a client about. The tag is weaker than a '
+                        + 'login: it stays the same until the picture changes and does not show who is asking, so anyone who is sent the '
+                        + 'address can open it. Requiring a login instead leaves pictures blank in several clients.'
+                },
+                {
+                    id: 'Users',
+                    name: 'User list',
+                    text: 'What Jellyfin tells anyone who opens a sign-in screen. Trim keeps the names and pictures, and leaves out who is an '
+                        + 'administrator, when each user was last active, and their settings. Hide sends an empty list.'
+                },
+                {
+                    id: 'PreLogin',
+                    name: 'Pre-login endpoints',
+                    text: 'Clients need these before anyone has signed in, so these modules go by network and do not require a login. '
+                        + 'Restrict to networks answers the pre-login allow list below, and nobody else.'
+                }
+            ];
+
+            // Modules that are not here stay as they are.
+            var recommended = {
+                VideoStreams: 'Enforce',
+                AudioStreams: 'Enforce',
+                Subtitles: 'Enforce',
+                Attachments: 'Enforce',
+                PublicUsers: 'Trim'
+            };
+
+            var everythingWarning = 'This picks the strictest mode of every module. Clients leave pictures blank, sign-in screens list '
+                + 'nobody, and players that send no login stop. Outside the pre-login allow list, nobody can connect at all, '
+                + 'so fill that in before you save. Nothing changes until then.';
+
+            function byId(id) {
+                return document.getElementById(id);
+            }
+
+            // Names of items, clients and plugins come from outside, so they only ever go in as text.
+            function element(tag, className, text) {
+                var node = document.createElement(tag);
+                if (className) {
+                    node.className = className;
+                }
+
+                if (text) {
+                    node.textContent = text;
+                }
+
+                return node;
+            }
+
+            function call(type, path, body) {
+                return ApiClient.ajax({
+                    type: type,
+                    url: ApiClient.getUrl('Lockdown/' + path),
+                    data: body ? JSON.stringify(body) : undefined,
+                    contentType: body ? 'application/json' : undefined,
+                    dataType: type === 'GET' ? 'json' : undefined
+                });
+            }
+
+            function table(target, headings, rows, empty) {
+                target.textContent = '';
+                if (!rows.length) {
+                    target.appendChild(element('div', 'fieldDescription', empty));
+                    return;
+                }
+
+                var node = element('table');
+                var head = node.createTHead().insertRow();
+                headings.forEach(function (heading) {
+                    head.appendChild(element('th', '', heading));
+                });
+
+                var body = node.createTBody();
+                rows.forEach(function (cells) {
+                    var row = body.insertRow();
+                    cells.forEach(function (cell) {
+                        row.insertCell().textContent = cell;
+                    });
+                });
+                target.appendChild(node);
+            }
+
+            function showNotices() {
+                var target = byId('lockdownNotices');
+                target.textContent = '';
+                if (status.SwitchedOffBy) {
+                    target.appendChild(element('div', 'lockdownNotice', 'Lockdown is switched off by ' + status.SwitchedOffBy + '. Nothing is protected.'));
+                }
+
+                if (status.HasUnknownProxy) {
+                    target.appendChild(element('div', 'lockdownNotice',
+                        'Some requests say they came through a proxy, but Jellyfin has no Known Proxies. If you use a reverse proxy, add its '
+                        + 'address under Dashboard, Networking: until then every client seems to be at that address. Lockdown ignores the exempt '
+                        + 'networks and recent sign-ins for these requests, and counts them as outside the allow list.'));
+                }
+
+                var broken = status.Modules.filter(function (module) {
+                    return module.MissingActions.length || module.HasUnusableMode;
+                });
+                if (broken.length) {
+                    target.appendChild(element('div', 'lockdownNotice', 'Not protecting: '
+                        + broken.map(function (module) { return module.Name; }).join(', ') + '. See below.'));
+                }
+            }
+
+            function moduleRow(module) {
+                var row = element('div', 'lockdownModule');
+                var container = element('div', 'selectContainer');
+                var label = element('label', 'selectLabel', module.Name);
+                var select = element('select', 'emby-select-withcolor emby-select');
+                select.id = 'lockdownMode' + module.Id;
+                select.setAttribute('data-module', module.Id);
+                label.htmlFor = select.id;
+                module.Modes.forEach(function (mode) {
+                    var option = element('option', '', modeNames[mode] || mode);
+                    option.value = mode;
+                    select.appendChild(option);
+                });
+                select.value = module.Mode;
+                container.appendChild(label);
+                container.appendChild(select);
+                row.appendChild(container);
+                row.appendChild(element('div', 'fieldDescription', module.Description));
+                row.appendChild(element('div', 'fieldDescription', 'Known impact: ' + module.ClientImpact));
+                if (module.MissingActions.length) {
+                    row.appendChild(element('div', 'lockdownBad',
+                        'Not protecting. This version of Jellyfin does not have: ' + module.MissingActions.join(', ')));
+                }
+
+                if (module.HasUnusableMode) {
+                    row.appendChild(element('div', 'lockdownBad',
+                        'Not protecting. The saved mode does not exist in this version, so this module only logs.'));
+                }
+
+                return row;
+            }
+
+            function showModules() {
+                var target = byId('lockdownModules');
+                target.textContent = '';
+                groups.forEach(function (group) {
+                    var section = element('div', 'verticalSection');
+                    section.appendChild(element('h2', 'sectionTitle', group.name));
+                    section.appendChild(element('p', '', group.text));
+                    status.Modules.filter(function (module) {
+                        return module.Group === group.id;
+                    }).forEach(function (module) {
+                        section.appendChild(moduleRow(module));
+                    });
+                    target.appendChild(section);
+                });
+            }
+
+            function showOpenEndpoints() {
+                table(byId('lockdownOpen'), ['Method', 'Path', 'Action', 'From'], status.OpenEndpoints.map(function (endpoint) {
+                    return [endpoint.Methods, endpoint.Route, endpoint.Action, endpoint.Source];
+                }), 'None.');
+            }
+
+            function loadStatus() {
+                return call('GET', 'Status').then(function (result) {
+                    status = result;
+                    byId('lockdownYourAddress').textContent = status.YourAddress ? 'You are at ' + status.YourAddress + '.' : '';
+                    showNotices();
+                    showModules();
+                    showOpenEndpoints();
+                });
+            }
+
+            function loadActivity() {
+                return call('GET', 'Activity').then(function (entries) {
+                    table(byId('lockdownActivity'), ['Last seen', 'Module', 'Client', 'Address', 'Item', 'Reason', 'Result', 'Count'], entries.map(function (entry) {
+                        var what = entry.Activity;
+                        return [
+                            new Date(entry.LastSeen).toLocaleString(),
+                            what.Module,
+                            what.Client,
+                            what.Address,
+                            what.Item,
+                            what.Reason,
+                            what.Blocked ? 'Blocked' : 'Would be blocked',
+                            String(entry.Count)
+                        ];
+                    }), 'Nothing yet.');
+                });
+            }
+
+            function lines(id) {
+                return byId(id).value.split('\n').map(function (line) {
+                    return line.trim();
+                }).filter(Boolean);
+            }
+
+            function loadSettings() {
+                return call('GET', 'Settings').then(function (settings) {
+                    byId('txtMediaExemptNetworks').value = settings.MediaExemptNetworks.join('\n');
+                    byId('txtImageExemptNetworks').value = settings.ImageExemptNetworks.join('\n');
+                    byId('txtLoginNetworks').value = settings.LoginNetworks.join('\n');
+                    byId('txtSignedTagClients').value = settings.SignedTagClients.join('\n');
+                    byId('txtGrantHours').value = settings.GrantHours;
+                    byId('chkAllowRecentLogins').checked = settings.AllowRecentLogins;
+                    byId('txtRecentLoginMinutes').value = settings.RecentLoginMinutes;
+                });
+            }
+
+            function load() {
+                Dashboard.showLoadingMsg();
+                return Promise.all([loadStatus(), loadSettings(), loadActivity()]).catch(function () {
+                    // Without what is saved now, saving would write the form's blanks over it.
+                    status = null;
+                    Dashboard.alert('Could not load Lockdown\'s settings.');
+                }).then(function () {
+                    Dashboard.hideLoadingMsg();
+                });
+            }
+
+            // What each preset does with a module. Nothing means that it stays as it is.
+            var presets = {
+                off: function () { return 'Off'; },
+                log: function () { return 'LogOnly'; },
+                recommended: function (module) { return recommended[module.Id]; },
+                everything: function (module) { return module.Modes[module.Modes.length - 1]; }
+            };
+
+            function applyPreset(name) {
+                status.Modules.forEach(function (module) {
+                    var mode = presets[name](module);
+                    if (mode) {
+                        byId('lockdownMode' + module.Id).value = mode;
+                    }
+                });
+                byId('lockdownPresetNote').textContent = 'Filled in. Press Save to use it.';
+            }
+
+            window.LockdownConfigSubmit = function (event) {
+                event.preventDefault();
+                if (!status) {
+                    return false;
+                }
+
+                Dashboard.showLoadingMsg();
+                call('PUT', 'Settings', {
+                    Modules: Array.prototype.map.call(page.querySelectorAll('select[data-module]'), function (select) {
+                        return { Id: select.getAttribute('data-module'), Mode: select.value };
+                    }),
+                    GrantHours: parseInt(byId('txtGrantHours').value, 10),
+                    SignedTagClients: lines('txtSignedTagClients'),
+                    MediaExemptNetworks: lines('txtMediaExemptNetworks'),
+                    ImageExemptNetworks: lines('txtImageExemptNetworks'),
+                    LoginNetworks: lines('txtLoginNetworks'),
+                    AllowRecentLogins: byId('chkAllowRecentLogins').checked,
+                    RecentLoginMinutes: parseInt(byId('txtRecentLoginMinutes').value, 10)
+                }).then(function () {
+                    Dashboard.processPluginConfigurationUpdateResult();
+                    return load();
+                }, function (response) {
+                    Dashboard.hideLoadingMsg();
+                    return Promise.resolve(response && response.json ? response.json() : null).catch(function () {
+                        return null;
+                    }).then(function (problems) {
+                        Dashboard.alert({
+                            title: 'Not saved',
+                            message: Array.isArray(problems) ? problems.join('\n') : 'Jellyfin did not accept the settings.'
+                        });
+                    });
+                });
+                return false;
+            };
+
+            Array.prototype.forEach.call(page.querySelectorAll('[data-preset]'), function (button) {
+                button.addEventListener('click', function () {
+                    var preset = button.getAttribute('data-preset');
+                    if (!status) {
+                        return;
+                    }
+
+                    if (preset !== 'everything') {
+                        applyPreset(preset);
+                        return;
+                    }
+
+                    Dashboard.confirm(everythingWarning, 'Everything', function (confirmed) {
+                        if (confirmed) {
+                            applyPreset(preset);
+                        }
+                    });
+                });
+            });
+
+            byId('btnLockdownRefresh').addEventListener('click', loadActivity);
+            byId('btnLockdownRotate').addEventListener('click', function () {
+                call('POST', 'RotateKey').then(function () {
+                    Dashboard.alert('There is a new key. Tags signed with the old one no longer work.');
+                }, function () {
+                    Dashboard.alert('Could not make a new key.');
+                });
+            });
+            page.addEventListener('pageshow', load);
+        }());
+        </script>
+    </div>
+</body>
+</html>

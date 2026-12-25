@@ -1,0 +1,14 @@
+{
+  "name": "lockdown-e2e",
+  "version": "1.0.0",
+  "description": "Drives Lockdown in a real Jellyfin with Jellyfin Web, Jellyfin for Android, Jellyfin for Android TV and Wholphin.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "devices": "node devices.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

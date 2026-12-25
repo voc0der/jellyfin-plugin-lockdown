@@ -1,0 +1,88 @@
+name: Clients
+
+# Boots a real Jellyfin, checks what a stranger can stream from it, installs this commit's build
+# and checks again, then plays a film and live TV in Jellyfin Web. What Lockdown relies on is behaviour nobody
+# promises: that a plugin's filter sees every action, what PlaybackInfo returns, and what a client
+# does with the answer. A plugin that gets any of that wrong builds, loads and passes every unit
+# test, so nothing else here would notice.
+#
+# The Android apps need emulators and are run by hand: see tests/e2e/README.md.
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '**.cs'
+      - '*.csproj'
+      - 'Configuration/**'
+      - 'tests/e2e/**'
+      - '.github/workflows/e2e.yml'
+  push:
+    branches: [ main ]
+    paths:
+      - '**.cs'
+      - '*.csproj'
+      - 'Configuration/**'
+      - 'tests/e2e/**'
+      - '.github/workflows/e2e.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+
+    # Locally the suite takes about four minutes once the images are cached; CI adds installing the
+    # browser and pulling the image. The bound is for a server that never comes up.
+    timeout-minutes: 25
+
+    defaults:
+      run:
+        working-directory: tests/e2e
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+      with:
+        dotnet-version: 11.0.x
+
+    - name: Setup Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: 26
+        cache: npm
+        cache-dependency-path: tests/e2e/package-lock.json
+
+    - name: Install the harness
+      run: |
+        npm ci
+        npx playwright install --with-deps chromium
+
+    # The image is read out of the harness rather than written here, so the two cannot disagree.
+    # Pulled up front so a slow registry shows up as this step's time, not as a test that looks
+    # hung.
+    - name: Pull the Jellyfin image
+      run: |
+        image=$(grep -oP "export const JELLYFIN_IMAGE = process.env.JELLYFIN_IMAGE \?\? '\K[^']+" harness/stack.mjs)
+        if [ -z "$image" ]; then
+          echo "harness/stack.mjs names no JELLYFIN_IMAGE." >&2
+          exit 1
+        fi
+        docker pull --quiet "$image"
+
+    - name: Run the harness
+      run: npx playwright test
+
+    - name: Keep the evidence
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: clients-harness
+        path: |
+          tests/e2e/playwright-report/
+          tests/e2e/test-results/
+        if-no-files-found: ignore

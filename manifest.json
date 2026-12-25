@@ -1,0 +1,12 @@
+[
+  {
+    "category": "Authentication",
+    "guid": "39ab642a-44c3-43b0-8352-a90a9394c4ae",
+    "name": "Lockdown",
+    "description": "Puts authentication on the endpoints Jellyfin serves without it, one group at a time. Built-in playback keeps working in Jellyfin Web, Jellyfin for Android, Android TV and Wholphin, with no reverse proxy, server patch or client change.",
+    "owner": "voc0der",
+    "overview": "Authentication for the endpoints Jellyfin leaves open",
+    "imageUrl": "https://raw.githubusercontent.com/voc0der/jellyfin-plugin-lockdown/main/icon.png",
+    "versions": []
+  }
+]

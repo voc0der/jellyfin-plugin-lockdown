@@ -79,8 +79,8 @@ from any address by saying so in `X-Forwarded-For`.
 
 | Variable | Effect |
 | --- | --- |
-| `HARNESS_KEEP=1` | leave Jellyfin running, and describe it in `.cache/stack.json` |
-| `LOCKDOWN_E2E` | use that Jellyfin instead of starting one: `LOCKDOWN_E2E="$(cat .cache/stack.json)"` |
+| `HARNESS_KEEP=1` | leave Jellyfin running, with what the harness knows about it in its `/tmp/lockdown-e2e.json` |
+| `LOCKDOWN_E2E` | use that Jellyfin instead of starting one: `LOCKDOWN_E2E="$(docker exec lockdown-e2e-jellyfin cat /tmp/lockdown-e2e.json)"` |
 | `HARNESS_BIND` | the address the published port listens on and tests connect to (default `127.0.0.1`); set it to the Docker host's address on your container's network when running the harness from inside a container |
 | `JELLYFIN_IMAGE` | another Jellyfin image (default `jellyfin/jellyfin:12.4`) |
 

@@ -34,12 +34,15 @@ export async function answer(base, probe, headers = {}) {
   const response = await fetch(base + path, body
     ? { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'MediaBrowser Client="Probe", Device="probe", DeviceId="probe", Version="1"', ...headers }, body: JSON.stringify(body) }
     : { headers: { Range: 'bytes=0-65535', ...headers } });
-  const content = Buffer.from(await response.arrayBuffer());
+  const content = Buffer.from(await response.arrayBuffer()).toString('latin1')
+    // A problem report has an ID of its own every time.
+    .replace(/"traceId":"[^"]*"/, '')
+    // Docker can give Jellyfin another address when it restarts.
+    .replace(/(?<="LocalAddress":"http:\/\/)[\d.]+(?=:8096")/, '');
   return {
     status: response.status,
     headers: Object.fromEntries([...response.headers].filter(([name]) => !VOLATILE.includes(name))),
-    // A problem report has an ID of its own every time.
-    body: createHash('sha256').update(content.toString('latin1').replace(/"traceId":"[^"]*"/, '')).digest('hex')
+    body: createHash('sha256').update(content).digest('hex')
   };
 }
 

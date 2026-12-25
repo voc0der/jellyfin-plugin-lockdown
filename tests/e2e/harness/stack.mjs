@@ -7,7 +7,7 @@
 // with the answer.
 
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -50,7 +50,8 @@ export const ADMIN = { name: 'admin', password: 'harness-admin-pw' };
 
 const JELLYFIN = 'lockdown-e2e-jellyfin';
 const FRESH = 'lockdown-e2e-fresh';
-const STACK_FILE = join(HARNESS_ROOT, '.cache', 'stack.json');
+// Where a Jellyfin that is left running keeps what the harness knows about it.
+const STACK_FILE = '/tmp/lockdown-e2e.json';
 const clientAuth = (client, device) => `MediaBrowser Client="${client}", Device="harness", DeviceId="${device}", Version="1.0.0"`;
 
 const PICTURE = '-f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000';
@@ -323,14 +324,20 @@ export async function newUser({ base, adminToken, libraries }, prefix, { listed 
 // Takes them off the sign-in screen again, which every client and test shares.
 export const removeUser = ({ base, adminToken }, { id }) => jellyfin(base, 'DELETE', `/Users/${id}`, { token: adminToken });
 
-// Gives something a picture, which Jellyfin wants as base64. The same one will do for everything:
-// tags come from the owner and the time.
+// A small JPEG, as base64, which is how Jellyfin wants it.
+const JPEG = [
+  '/9j/4AAQSkZJRgABAgAAAQABAAD/2wBDAAgYGBwYHCEhISEhISckJygoKCcnJycoKCgrKyszMzMrKysoKCsrMDAzMzc5NzQ0MzQ5OTw8PEhIRU',
+  'VUVFdnZ3z/xABWAAEBAQAAAAAAAAAAAAAAAAAABwUBAQEBAQAAAAAAAAAAAAAAAAAGBQcQAQAAAAAAAAAAAAAAAAAAAAARAQABBQEAAAAAAAAA',
+  'AAAAAADhFKETYmGi/8AAEQgAYABAAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8AwgGcwwAAAAAAAAWUTNXp6hq4e2lGhZQq9PUGHtpRoBTMoABZQH',
+  'MlSAAjQDpqWAAWUBzJUgAI0A6algAFlEaEzSb+Zaubl4WURoKTfzJm5eABTMoAAAAAAAB//9k='
+].join('');
+
+// Gives something a picture. The same one will do for everything: tags come from the owner and the time.
 export async function upload(base, token, path) {
-  const picture = await readFile(join(HARNESS_ROOT, '.cache', 'media', FILMS.poster.library, FILMS.poster.title, `${FILMS.poster.title}.jpg`));
   const response = await fetch(base + path, {
     method: 'POST',
     headers: { 'Content-Type': 'image/jpeg', Authorization: `${clientAuth('Lockdown harness', 'lockdown-e2e')}, Token="${token}"` },
-    body: picture.toString('base64')
+    body: JPEG
   });
   if (!response.ok) {
     throw new Error(`POST ${path} -> ${response.status} ${(await response.text()).slice(0, 1000)}`);
@@ -513,6 +520,12 @@ export const serverLog = async () => {
 
 export const inServer = command => docker('exec', JELLYFIN, 'sh', '-c', command);
 
+function writeInServer(path, text) {
+  const running = exec('docker', ['exec', '-i', JELLYFIN, 'sh', '-c', `cat > ${path}`]);
+  running.child.stdin.end(text);
+  return running;
+}
+
 // The status that something else on Docker's network gets. It is a stranger at an address of its own.
 export async function neighbourGets(path) {
   const address = (await inServer('hostname -i')).split(' ')[0];
@@ -586,7 +599,7 @@ export async function startStack() {
   }
 
   if (process.env.HARNESS_KEEP) {
-    await writeFile(STACK_FILE, JSON.stringify(stack));
+    await writeInServer(STACK_FILE, JSON.stringify(stack));
   }
 
   return stack;
@@ -604,4 +617,4 @@ export async function stopStack({ logDir } = {}) {
   await Promise.all([JELLYFIN, FRESH].map(remove));
 }
 
-export const KEEP_HINT = `HARNESS_KEEP set: left running (${ADMIN.name} / ${ADMIN.password}). Remove with: docker rm -f -v ${JELLYFIN}`;
+export const KEEP_HINT = `HARNESS_KEEP set: left running (${ADMIN.name} / ${ADMIN.password}). Use it with: LOCKDOWN_E2E="$(docker exec ${JELLYFIN} cat ${STACK_FILE})". Remove it with: docker rm -f -v ${JELLYFIN}`;

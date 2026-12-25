@@ -61,7 +61,7 @@ so they are the first to break. See [tests/e2e/README.md](tests/e2e/README.md).
 
 ## Coverage
 
-Lint fails when line coverage is below **99.5%** (`coverage-minimum` in
+Lint fails when line coverage is below **100%** (`coverage-minimum` in
 `.github/workflows/lint.yml`), counted from a Release run with no exclusions and no rounding.
 
 ```bash

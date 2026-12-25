@@ -16,7 +16,7 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <summary>The name Jellyfin Web asks for the settings page by.</summary>
     public const string PageName = "Lockdown";
 
-    private static Plugin? _current;
+    private static Plugin? Loaded { get; set; }
 
     // Jellyfin makes the plugin with nothing it registers later. Every accessor finds the same request.
     private readonly HttpContextAccessor _request = new();
@@ -29,14 +29,14 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
         : base(applicationPaths, xmlSerializer)
     {
-        _current = this;
+        Loaded = this;
     }
 
     /// <summary>
     /// Gets the plugin Jellyfin loaded. Without it there are no settings to go by, so this throws: a
     /// request that needs them must fail and not be let through.
     /// </summary>
-    public static Plugin Current => _current ?? throw new InvalidOperationException("Jellyfin has not loaded the Lockdown plugin yet.");
+    public static Plugin Current => Loaded ?? throw new InvalidOperationException("Jellyfin has not loaded the Lockdown plugin yet.");
 
     /// <inheritdoc />
     public override string Name => "Lockdown";

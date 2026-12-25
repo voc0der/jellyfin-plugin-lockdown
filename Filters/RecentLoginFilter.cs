@@ -47,10 +47,9 @@ public sealed class RecentLoginFilter : IResourceFilter
                 _recent.Note(address, caller);
             }
         }
-#pragma warning disable CA1031 // This sees every request to the server, and none may fail because of it.
-        catch (Exception exception)
-#pragma warning restore CA1031
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
+            // This sees every request to the server, and none may fail because of it.
             _logger.LogError(exception, "Could not note where a user is signed in. Players that send no login may be refused");
         }
     }

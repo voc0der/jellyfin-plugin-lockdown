@@ -71,10 +71,9 @@ public sealed class PublicUsersResultFilter : IResultFilter
 
             result.Value = mode == ModuleMode.Trim ? users.Select(Trim).ToArray() : Array.Empty<UserDto>();
         }
-#pragma warning disable CA1031 // Whatever went wrong, the list as it was must not go out.
-        catch (Exception exception)
-#pragma warning restore CA1031
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
+            // Whatever went wrong, the list as it was must not go out.
             _logger.LogError(exception, "{Module} could not change the user list, and refused the request", module.Id);
             context.Result = new StatusCodeResult(StatusCodes.Status503ServiceUnavailable);
         }

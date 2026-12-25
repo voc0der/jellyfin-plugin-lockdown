@@ -105,10 +105,9 @@ public sealed class PlaybackInfoFilter : IAsyncActionFilter
                     break;
             }
         }
-#pragma warning disable CA1031 // Without this, a client that sends its login could not play either.
-        catch (Exception exception)
-#pragma warning restore CA1031
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
+            // Without this, a client that sends its login could not play either.
             _logger.LogError(exception, "Could not prepare a playback. Clients that do not send their login may be refused");
         }
     }

@@ -82,10 +82,9 @@ public sealed class LockdownAuthorizationFilter : IAsyncAuthorizationFilter
                 context.Result = new StatusCodeResult(status);
             }
         }
-#pragma warning disable CA1031 // Whatever went wrong, the request must get an answer that is safe.
-        catch (Exception exception)
-#pragma warning restore CA1031
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
+            // Whatever went wrong, the request must get an answer that is safe.
             if (mode == ModuleMode.LogOnly)
             {
                 _logger.LogError(exception, "{Module} could not check a request, and let it through because it only logs", module.Id);

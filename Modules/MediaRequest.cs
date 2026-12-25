@@ -133,7 +133,7 @@ public sealed record MediaRequest(
         var playlist = name.Groups["playlist"].Value.ToLowerInvariant();
         var services = request.HttpContext.RequestServices;
         var folder = services.GetRequiredService<IServerConfigurationManager>().GetTranscodePath();
-        var transcode = services.GetRequiredService<ITranscodeManager>().GetTranscodingJob(Path.Combine(folder, playlist + ".m3u8"), TranscodingJobType.Hls);
+        var transcode = services.GetRequiredService<ITranscodeManager>().GetTranscodingJob(Path.Join(folder, playlist + ".m3u8"), TranscodingJobType.Hls);
         return new MediaRequest(item, PlaySessionId: Query(request, "playSessionId"), RunningSourceId: transcode?.MediaSource?.Id, Playlist: playlist)
         {
             IsUntraceable = transcode?.MediaSource?.Id is null

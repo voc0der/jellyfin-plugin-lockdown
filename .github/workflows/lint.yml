@@ -1,0 +1,25 @@
+name: Lint
+
+# The checks every plugin in voc0der/jellyfin-plugins shares: the workflows keep their
+# promises to each other, the plugin GUID is one GUID everywhere and nobody else's, the C#
+# builds, is formatted and passes its tests.
+# https://github.com/voc0der/jellyfin-plugins/blob/main/plugin-ci/README.md
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    uses: voc0der/jellyfin-plugins/.github/workflows/plugin-lint.yml@main
+    with:
+      guid-files: Plugin.cs
+      page-scripts: Configuration/configPage.html
+      format-projects: tests/Jellyfin.Plugin.Lockdown.Tests/Jellyfin.Plugin.Lockdown.Tests.csproj
+      test-projects: tests/Jellyfin.Plugin.Lockdown.Tests/Jellyfin.Plugin.Lockdown.Tests.csproj
+      coverage-minimum: 99.5

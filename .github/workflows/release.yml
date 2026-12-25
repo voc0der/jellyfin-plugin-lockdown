@@ -1,0 +1,36 @@
+name: Build and Release
+
+# Builds, tests and packages every pull request and push, and releases a merge labelled
+# `release`, with the workflow every plugin in voc0der/jellyfin-plugins shares:
+# https://github.com/voc0der/jellyfin-plugins/blob/main/plugin-ci/README.md
+#
+# Pull requests get a develop build, versioned 0.0.0.<pull request> so it can never outrank
+# a release, kept as the run's artifact for installing by hand.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: write  # the release, and the catalogue commit; the build itself is read-only
+  pull-requests: read  # the release label is read off the merged pull request
+
+# One release at a time, and every one of them. Two pushes landing together would each
+# derive their version from the same latest tag, so runs queue rather than overlap, and none
+# is cancelled: cancel-in-progress protects only the running run, and the pending slot
+# defaults to queue: single, which cancels the waiting run to make room for a newer one and
+# silently drops the middle merge's release. Lint fails if any of the three changes.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  release:
+    uses: voc0der/jellyfin-plugins/.github/workflows/plugin-release.yml@main
+    with:
+      guid-files: Plugin.cs
+    secrets:
+      plugin-repo-token: ${{ secrets.PLUGIN_REPO_TOKEN }}

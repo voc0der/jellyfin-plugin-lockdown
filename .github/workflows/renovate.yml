@@ -1,0 +1,38 @@
+name: renovate
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  # Scheduled runs can start hours late, and Renovate only merges while it is running. So
+  # it also runs when CI finishes on one of its branches, to merge a PR that just went
+  # green, and after every push to main, to rebase the PRs that push left behind.
+  push:
+    branches: [main]
+  workflow_run:
+    # Every workflow that runs on pull requests, since Renovate merges only once all of them
+    # pass. Lint fails if one is missing here, or if a name here matches no workflow.
+    workflows:
+      - Build and Release
+      - Clients
+      - CodeQL
+      - Lint
+    types: [completed]
+    branches: ['renovate/**']
+  workflow_dispatch:
+
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # The Renovate job every plugin in voc0der/jellyfin-plugins shares:
+  # https://github.com/voc0der/jellyfin-plugins/blob/main/plugin-ci/README.md
+  renovate:
+    uses: voc0der/jellyfin-plugins/.github/workflows/plugin-renovate.yml@main
+    with:
+      app-client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+    secrets:
+      app-private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}

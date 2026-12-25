@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The Jellyfin ABI this plugin declares, in meta.json and the catalogue: the oldest
+         server it installs on. build.sh reads it from here, beside the Jellyfin packages it
+         is compiled against, so moving those is when to decide whether this moves too. -->
+    <JellyfinTargetAbi>12.4.0.0</JellyfinTargetAbi>
+    <RootNamespace>Jellyfin.Plugin.Lockdown</RootNamespace>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.0.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!-- Compile-time only: the server has its own copies, and a second one in the plugin's folder
+       would give the plugin its own version of types the server owns. -->
+  <ItemGroup>
+    <PackageReference Include="Jellyfin.Controller" Version="12.4.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Model" Version="12.4.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Configuration/configPage.html" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
+    <EmbeddedResource Remove="tests/**/*" />
+    <None Remove="tests/**/*.cs" />
+  </ItemGroup>
+</Project>

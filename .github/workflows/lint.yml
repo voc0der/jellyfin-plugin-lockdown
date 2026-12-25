@@ -22,4 +22,4 @@ jobs:
       page-scripts: Configuration/configPage.html
       format-projects: tests/Jellyfin.Plugin.Lockdown.Tests/Jellyfin.Plugin.Lockdown.Tests.csproj
       test-projects: tests/Jellyfin.Plugin.Lockdown.Tests/Jellyfin.Plugin.Lockdown.Tests.csproj
-      coverage-minimum: 99.5
+      coverage-minimum: 100

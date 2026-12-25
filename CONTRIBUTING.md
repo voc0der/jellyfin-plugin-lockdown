@@ -59,6 +59,23 @@ and Wholphin, in Android emulators. CI does not run it. Run it yourself after an
 refused, or to what PlaybackInfo returns: the television apps send no login with a video request,
 so they are the first to break. See [tests/e2e/README.md](tests/e2e/README.md).
 
+## Fuzzing
+
+The fuzz tests ask for everything the media, image and sign-in modules protect the way a stranger
+would, with thousands of addresses, tags, tokens and headers that are almost right, and expect a
+refusal every time. They also feed the signed tags and the allow lists variations of real ones. A
+plain `dotnet test` runs 64 inputs per test; the **Fuzz** workflow runs 2,000, and 10,000 weekly.
+To run or replay a campaign:
+
+```bash
+FUZZ_SEED=7331 FUZZ_ITERATIONS=2000 dotnet test tests/Jellyfin.Plugin.Lockdown.Tests \
+  --configuration Release --filter 'Category=Fuzz'
+```
+
+A failure writes the input, seed and iteration to `artifacts/fuzz/<target>.json` (or
+`FUZZ_ARTIFACTS`), and the workflow keeps them as an artifact. Fix the check, then add the input as
+a unit test beside the others it belongs with.
+
 ## Coverage
 
 Lint fails when line coverage is below **100%** (`coverage-minimum` in

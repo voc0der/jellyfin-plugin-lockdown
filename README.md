@@ -36,7 +36,6 @@ A Jellyfin plugin that puts authentication on the endpoints Jellyfin serves with
 > stops blocking within 10 seconds, with no restart. Delete the file to turn it back on. Starting
 > Jellyfin with the environment variable `JELLYFIN_LOCKDOWN_DISABLED=true` does the same.
 
-> [!WARNING]
 > Tested on a throwaway server, in a browser and on emulated Android devices, but not on a real television,
 > phone or Chromecast. [Clients](#clients) says what was tried. Start with Log only.
 

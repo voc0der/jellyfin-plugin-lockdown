@@ -83,6 +83,17 @@ test('nothing a stranger can ask for tells which plugins there are', async () =>
   expect(await answer(base, '/Plugins/SeerrProxy/api/v1/auth/me', 'GET', { ...STRANGER, 'X-Api-Key': '0'.repeat(32) })).toEqual(nothing);
 });
 
+test('an admin can hide plugins from behind proxies that Jellyfin knows', async () => {
+  const save = headers => jellyfin(base, 'GET', '/Lockdown/Settings', { token })
+    .then(settings => jellyfin(base, 'PUT', '/Lockdown/Settings', { token, headers, body: { ...settings, HidePlugins: true } }));
+
+  await expect(save(at('198.51.100.40, 198.51.100.41'))).rejects.toThrow(/400.*Jellyfin puts you at 198\.51\.100\.41, but .* add it to Known Proxies/);
+  // One proxy, and two that both write down the caller.
+  await save(at('198.51.100.40'));
+  await save(at('198.51.100.40, 198.51.100.40'));
+  expect(await jellyfin(base, 'GET', '/Lockdown/Status', { token, headers: at('198.51.100.40, 198.51.100.40') })).toMatchObject({ YourAddress: '198.51.100.40' });
+});
+
 test('a stranger gets Jellyfin Web\'s own page', async () => {
   await hide();
   const original = await (await fetch(`${stock}/web/index.html`)).text();

@@ -1,5 +1,6 @@
 using Jellyfin.Plugin.Lockdown.Modules;
 using Jellyfin.Plugin.Lockdown.Rules;
+using MediaBrowser.Common.Extensions;
 using Microsoft.AspNetCore.Http;
 
 namespace Jellyfin.Plugin.Lockdown.Configuration;
@@ -145,7 +146,7 @@ public sealed class LockdownSettings
                 .Select(entry => $"\"{entry}\" is not a network. Write one as 192.168.1.0/24 or fd00::/8, or a single address."));
         if (configuration.HidePlugins && http is not null && ClientAddress.Of(http) is null)
         {
-            problems.Add("Lockdown cannot tell your address, because you came through a proxy that is not under Known Proxies in Jellyfin's networking settings. Hiding plugins would hide their settings pages from you too.");
+            problems.Add($"{CannotTell(http)} Hiding plugins would hide their settings pages from you too.");
         }
 
         problems.AddRange(Lockouts(configuration, registry, http));
@@ -203,12 +204,18 @@ public sealed class LockdownSettings
 
         if (ClientAddress.Of(http) is not { } address)
         {
-            yield return $"Lockdown cannot tell your address, because you came through a proxy that is not under Known Proxies in Jellyfin's networking settings. You could lock yourself out of: {Names(needed)}.";
+            yield return $"{CannotTell(http)} You could lock yourself out of: {Names(needed)}.";
         }
         else if (!settings.LoginNetworks.Contains(address))
         {
             yield return $"Your own address, {address}, is not on the pre-login allow list. You would lock yourself out of: {Names(needed)}.";
         }
+    }
+
+    private static string CannotTell(HttpContext http)
+    {
+        var address = http.GetNormalizedRemoteIP();
+        return $"Lockdown cannot tell your address. Jellyfin puts you at {address}, but your request says it came there from somewhere else. If {address} is your proxy, add it to Known Proxies in Jellyfin's networking settings and restart Jellyfin.";
     }
 
     private static string Names(IEnumerable<ModuleDefinition> modules) => string.Join(", ", modules.Select(module => module.Name));

@@ -97,6 +97,11 @@ test.describe('a recent sign-in', () => {
     expect(await strangerGets(`${external(items.h264)}&ApiKey=${'0'.repeat(32)}`, 'GET', PHONE)).toBe(401);
     expect(await strangerGets(`${base}/Items`, 'GET', PHONE)).toBe(401);
 
+    // Through two proxies that both write down the caller, whatever the caller wrote first.
+    expect(await strangerGets(external(items.h264), 'GET', at('198.51.100.20, 198.51.100.20'))).toBe(206);
+    expect(await strangerGets(external(items.h264), 'GET', at('192.0.2.1, 198.51.100.20, 198.51.100.20'))).toBe(206);
+    expect(await strangerGets(external(items.h264), 'GET', at('198.51.100.20, 198.51.100.21, 198.51.100.21'))).toBe(401);
+
     await jellyfin(base, 'POST', '/Sessions/Logout', { token, headers: PHONE });
     await until('the sign-out to count', async () => await strangerGets(external(items.h264), 'GET', PHONE) === 401, 30_000);
   });

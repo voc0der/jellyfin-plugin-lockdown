@@ -228,8 +228,8 @@ public address as someone who is signed in sees plugins, and so do the addresses
 - **An endpoint that has to answer strangers**, such as one that another server calls or one of another sign-in plugin,
   can be left visible in the list of [other open endpoints](#other-open-endpoints). The activity table lists each open
   endpoint that a stranger was not shown.
-- **Behind a reverse proxy**, add it to Known Proxies in Jellyfin's networking settings first. Lockdown does not save this
-  setting while it cannot tell your own address.
+- **Behind a reverse proxy**, add it to Known Proxies in Jellyfin's networking settings first, and restart Jellyfin.
+  Lockdown does not save this setting while it cannot tell your own address, and says which address Jellyfin has instead.
 - **After Jellyfin restarts**, an address is known again as soon as someone signed in there uses it.
 
 The sign-in screen still shows that this is a Jellyfin server, and your own login message and custom CSS.
@@ -305,8 +305,11 @@ such as Apprise, use a Generic destination with the request header `Content-Type
   Android TV, needs the film to be reopened.
 - **Exempt networks and reverse proxies.** Add your proxy to Known Proxies in Jellyfin's networking settings
   first. Without that every request seems to come from the proxy, and exempting the proxy's address would
-  exempt everyone. Lockdown ignores exempt networks for any request that still has an `X-Forwarded-For`
-  header, which covers proxies that send one. The allow list and recent sign-ins ignore it in the same way.
+  exempt everyone. Lockdown goes by the address that Jellyfin works out, unless the `X-Forwarded-For` header
+  says that this address passed the request on for another. Exempt networks, the allow list and recent sign-ins
+  then ignore the request, which covers proxies that send the header but are not listed.
+- **Several proxies in a row** work if the last one passes on the caller's address, as nginx does with
+  `set_real_ip_from` and `real_ip_header`. Only that last one has to be under Known Proxies. Otherwise add every one.
 - **A proxy on Jellyfin's own machine** should send `X-Forwarded-For`. Jellyfin reads live TV from itself without a
   login, so Lockdown lets the server's own addresses do that, and a proxy that sends no such header looks the same.
 - **Live TV is tied to an address.** The pieces of a channel carry no login in Jellyfin Web, so Lockdown lets the

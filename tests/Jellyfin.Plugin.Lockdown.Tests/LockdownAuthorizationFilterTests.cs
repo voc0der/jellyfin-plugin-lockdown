@@ -41,7 +41,7 @@ public sealed class LockdownAuthorizationFilterTests : IDisposable
         Assert.Equal(401, await Watch());
 
         var entry = Assert.Single(Entries);
-        Assert.Equal(new Activity("Video streams", "a player", "203.0.113.7", "The film", "Nothing says who is asking", true), entry.Activity);
+        Assert.Equal(new Activity("Video streams", "a player", "203.0.113.7", "The film", "Nothing says who is asking", Outcome.Blocked), entry.Activity);
         Assert.Equal((_world.Clock.Now, 1L), (entry.LastSeen, entry.Count));
     }
 
@@ -60,7 +60,7 @@ public sealed class LockdownAuthorizationFilterTests : IDisposable
         _world.Set(("VideoStreams", ModuleMode.LogOnly));
 
         Assert.Null(await Watch());
-        Assert.False(Assert.Single(Entries).Activity.Blocked);
+        Assert.Equal(Outcome.WouldBeBlocked, Assert.Single(Entries).Activity.Outcome);
     }
 
     [Fact]

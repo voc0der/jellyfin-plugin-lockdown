@@ -41,7 +41,7 @@ test('LogOnly answers the same, and records every module', async () => {
   const entries = await jellyfin(base, 'GET', '/Lockdown/Activity', { token: adminToken });
   const { Modules } = await status();
   for (const { Name } of Modules) {
-    expect(entries.filter(entry => entry.Activity.Module === Name && !entry.Activity.Blocked), Name).not.toEqual([]);
+    expect(entries.filter(entry => entry.Activity.Module === Name && entry.Activity.Outcome === 'WouldBeBlocked'), Name).not.toEqual([]);
   }
 
   const film = entries.find(entry => entry.Activity.Module === 'Video streams');

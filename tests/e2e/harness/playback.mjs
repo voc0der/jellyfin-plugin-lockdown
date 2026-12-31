@@ -66,7 +66,7 @@ async function assertRefused({ stack, recorder, client, loses }) {
   assert.deepEqual(loses.filter(pattern => !refused.some(path => pattern.test(path))), [], `what ${client} was expected to be refused, and was not`);
   const hidden = (await jellyfin(stack.base, 'GET', '/Lockdown/Activity', { token: stack.adminToken }))
     .map(entry => entry.Activity)
-    .filter(activity => activity.Blocked && activity.Client === client);
+    .filter(activity => activity.Outcome === 'Blocked' && activity.Client === client);
   assert.deepEqual(hidden, [], `what Lockdown says it refused ${client}`);
 }
 

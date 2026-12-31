@@ -153,7 +153,27 @@ public sealed class RecentLoginTests : IDisposable
     }
 
     [Fact]
-    public async Task WhatIsLetInIsNotRecordedAsRefused()
+    public async Task APlayerLetInIsRecordedWithWhoseSignInItWas()
+    {
+        Visit();
+        await Watch();
+
+        Assert.Equal(
+            new Activity("Video streams", string.Empty, "203.0.113.7", "The film", $"Nothing says who is asking, but {_user.Username} was signed in at this address", Outcome.LetIn),
+            Assert.Single(_world.Get<ActivityLog>().Entries).Activity);
+    }
+
+    [Fact]
+    public async Task APictureLetInIsNot()
+    {
+        Visit();
+        Assert.Null(await _world.Ask("Image", "GetItemImage", _world.Request(null, ("itemId", _film.ToString()), ("imageType", "Primary"))));
+
+        Assert.Empty(_world.Get<ActivityLog>().Entries);
+    }
+
+    [Fact]
+    public async Task NorIsAPlayerThatLogOnlyWouldLetInAnyway()
     {
         Visit();
         _world.Set(("VideoStreams", ModuleMode.LogOnly));

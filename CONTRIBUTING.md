@@ -30,7 +30,7 @@ Issues and pull requests are welcome!
   is then not saved without that admin's own address on the list.
 - `Filters/PublicUsersResultFilter.cs` cuts down the user list. Android clients cannot read a user without
   every field that their SDK calls required, so check there before leaving out another.
-- `Notifications/BlockedNotifier.cs` reads the activity table now and then and hands what is new to the Webhook plugin,
+- `Notifications/ActivityNotifier.cs` reads the activity table now and then and hands what is new to the Webhook plugin,
   through `Notifications/WebhookBridge.cs`. `Filters/WebhookPageFilter.cs` offers the event on Webhook's settings page.
   Never have Webhook save an event type it does not have itself: it would lose all its settings at the next start.
 - `KillSwitch.cs` is the way back in for an admin who is locked out. Nothing may refuse a request before it is asked.

@@ -47,8 +47,8 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService(provider => provider.GetRequiredService<StartupAudit>());
         serviceCollection.AddHostedService<GrantRenewal>();
         serviceCollection.AddSingleton<WebhookBridge>();
-        serviceCollection.AddSingleton<BlockedNotifier>();
-        serviceCollection.AddHostedService(provider => provider.GetRequiredService<BlockedNotifier>());
+        serviceCollection.AddSingleton<ActivityNotifier>();
+        serviceCollection.AddHostedService(provider => provider.GetRequiredService<ActivityNotifier>());
 
         serviceCollection.AddSingleton<LockdownAuthorizationFilter>();
         serviceCollection.AddSingleton<PlaybackInfoFilter>();

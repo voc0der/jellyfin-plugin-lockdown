@@ -8,15 +8,30 @@ using Microsoft.AspNetCore.Http;
 namespace Jellyfin.Plugin.Lockdown.Diagnostics;
 
 /// <summary>
-/// A request that was refused, or would have been. Repeats are one entry.
+/// What became of a request.
+/// </summary>
+public enum Outcome
+{
+    /// <summary>It was refused.</summary>
+    Blocked,
+
+    /// <summary>It would have been, but its module only logs.</summary>
+    WouldBeBlocked,
+
+    /// <summary>It said nothing about who was asking, and was let in because someone was signed in at its address.</summary>
+    LetIn
+}
+
+/// <summary>
+/// A request that an admin should know of. Repeats are one entry.
 /// </summary>
 /// <param name="Module">The module's name.</param>
 /// <param name="Client">The app's name, or its user agent.</param>
 /// <param name="Address">Where it came from.</param>
 /// <param name="Item">What it asked for.</param>
-/// <param name="Reason">What was wrong with it.</param>
-/// <param name="Blocked">Whether it was refused.</param>
-public sealed record Activity(string Module, string Client, string Address, string Item, string Reason, bool Blocked);
+/// <param name="Reason">What was wrong with it, or why it was let in.</param>
+/// <param name="Outcome">What became of it.</param>
+public sealed record Activity(string Module, string Client, string Address, string Item, string Reason, Outcome Outcome);
 
 /// <summary>
 /// An entry in the activity table.
@@ -27,7 +42,7 @@ public sealed record Activity(string Module, string Client, string Address, stri
 public sealed record ActivityEntry(Activity Activity, DateTimeOffset LastSeen, long Count);
 
 /// <summary>
-/// The latest refusals, in memory only.
+/// The latest requests that were refused or let in on someone else's sign-in, in memory only.
 /// </summary>
 public sealed class ActivityLog
 {
@@ -69,9 +84,9 @@ public sealed class ActivityLog
     /// </summary>
     /// <param name="http">The request.</param>
     /// <param name="module">The module that covers it.</param>
-    /// <param name="verdict">What was wrong with it.</param>
-    /// <param name="blocked">Whether it was refused.</param>
-    public void Record(HttpContext http, ModuleDefinition module, Verdict verdict, bool blocked)
+    /// <param name="verdict">What the module's rule made of it.</param>
+    /// <param name="outcome">What became of it.</param>
+    public void Record(HttpContext http, ModuleDefinition module, Verdict verdict, Outcome outcome)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(module);
@@ -84,7 +99,7 @@ public sealed class ActivityLog
             http.GetNormalizedRemoteIP().ToString(),
             ItemName(verdict.ItemId),
             verdict.Reason,
-            blocked);
+            outcome);
 
         lock (_lock)
         {

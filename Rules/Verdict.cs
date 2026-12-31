@@ -6,12 +6,20 @@ namespace Jellyfin.Plugin.Lockdown.Rules;
 /// What a rule makes of a request.
 /// </summary>
 /// <param name="Status">The status to refuse it with, or <c>null</c> to let it through.</param>
-/// <param name="Reason">Why it is refused, for an admin to read.</param>
+/// <param name="Reason">Why, for an admin to read, or empty if there is nothing to tell them.</param>
 /// <param name="ItemId">The item it asks for.</param>
 public sealed record Verdict(int? Status, string Reason, Guid? ItemId)
 {
     /// <summary>Gets the verdict that lets a request through.</summary>
     public static Verdict Allow { get; } = new(null, string.Empty, null);
+
+    /// <summary>
+    /// Lets a request through, and tells the admin why.
+    /// </summary>
+    /// <param name="reason">Why.</param>
+    /// <param name="itemId">The item asked for.</param>
+    /// <returns>The verdict.</returns>
+    public static Verdict LetIn(string reason, Guid? itemId) => new(null, reason, itemId);
 
     /// <summary>
     /// Refuses a caller who has not shown who they are.

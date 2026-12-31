@@ -101,7 +101,11 @@ public sealed class CredentialRule : IModuleRule
             if (Judge(caller, module, wanted).Status is null && await _logins.StillAllowAsync(http, caller).ConfigureAwait(false))
             {
                 _decisions.Add(key, settings, expires);
-                return Verdict.Allow;
+
+                // Not for pictures. Browsers never send a login for those, so an admin would hear of nothing else.
+                return module.Group == ModuleGroup.Media
+                    ? Verdict.LetIn($"Nothing says who is asking, but {_users.GetUserById(caller.UserId)?.Username} was signed in at this address", wanted.ItemId)
+                    : Verdict.Allow;
             }
         }
 

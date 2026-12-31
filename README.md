@@ -203,12 +203,15 @@ the same address in the last 4 hours, or as long as you set.
 It cannot tell people at one address apart. Everyone behind the same public address, such as a household, an office
 or a mobile network, gets in as well. API keys do not count as someone signed in.
 
+The activity table lists each player let in this way, with its address and the user whose sign-in it was, unless its
+module is on Log only. [Notifications](#notifications) include them too.
+
 ## Notifications
 
 With Jellyfin's [Webhook](https://github.com/jellyfin/jellyfin-plugin-webhook) plugin installed, Lockdown can tell you
-when it blocks something. Open **Dashboard > Plugins > Webhook**, add a destination, and tick **Plugin Alerts** among
-its notification types. For a service that takes JSON, such as Apprise, use a Generic destination with the request
-header `Content-Type: application/json` and this template:
+when it blocks something, or lets in a player on a [recent sign-in](#recent-sign-ins). Open **Dashboard > Plugins >
+Webhook**, add a destination, and tick **Plugin Alerts** among its notification types. For a service that takes JSON,
+such as Apprise, use a Generic destination with the request header `Content-Type: application/json` and this template:
 
 ```handlebars
 {"title": "{{{Name}}}", "body": "{{{Description}}}", "type": "warning"}
@@ -218,13 +221,17 @@ header `Content-Type: application/json` and this template:
 > Jellyfin Android TV at 192.168.1.20 was refused Big Buck Bunny (Video streams). The tag is not one Lockdown signed for
 > this item, or has expired. 2 other kinds of request were blocked too.
 
-- Only requests that were blocked are sent, not those a module on Log only would have blocked.
-- A message goes out within 10 seconds, and then at most one every 5 minutes. The same client, refused at the same
-  address for the same reason, is sent once a day. The activity table has the rest.
+> **Let in by Lockdown**<br>
+> VLC/3.0.21 at 192.168.1.20 was given Big Buck Bunny (Video streams). Nothing says who is asking, but alice was signed
+> in at this address.
+
+- Nothing is sent for modules on Log only.
+- A message goes out within 10 seconds, and then at most one of each kind every 5 minutes. The same client, blocked or
+  let in at the same address for the same reason, is sent once a day. The activity table has the rest.
 - Templates can also use `Module`, `ClientName`, `RemoteEndPoint` (the address), `Item`, `Reason`, `Others` (how many
-  other kinds of request were blocked), `ServerName`, `ServerId`, `ServerVersion`, `Timestamp`, `UtcTimestamp` and
-  `Level`. `NotificationType` is `LockdownBlocked`, to tell it apart in a template that other events share. Other
-  plugins may send theirs under Plugin Alerts as well.
+  other kinds of request were blocked or let in), `ServerName`, `ServerId`, `ServerVersion`, `Timestamp`,
+  `UtcTimestamp` and `Level`. `NotificationType` is `LockdownBlocked` or `LockdownLetIn`, to tell them apart in a
+  template that other events share. Other plugins may send theirs under Plugin Alerts as well.
 - If you remove Lockdown, Webhook keeps its destinations and goes on sending its other events.
 
 ## Good to know

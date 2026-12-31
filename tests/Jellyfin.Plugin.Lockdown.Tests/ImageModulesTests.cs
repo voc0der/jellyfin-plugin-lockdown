@@ -48,7 +48,7 @@ public sealed class ImageModulesTests : IDisposable
         Assert.Equal(
             ["Nothing says who is asking; it has no image tag", "Nothing says who is asking; its image tag is wrong or out of date"],
             Entries.Select(entry => entry.Activity.Reason).Order());
-        Assert.All(Entries, entry => Assert.Equal(("Item images", "The film", true), (entry.Activity.Module, entry.Activity.Item, entry.Activity.Blocked)));
+        Assert.All(Entries, entry => Assert.Equal(("Item images", "The film", Outcome.Blocked), (entry.Activity.Module, entry.Activity.Item, entry.Activity.Outcome)));
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed class ImageModulesTests : IDisposable
                 "Nothing says who is asking; there is no such image, so only Require a login would refuse it"
             ],
             Entries.Select(entry => entry.Activity.Reason).Order(StringComparer.Ordinal));
-        Assert.All(Entries, entry => Assert.False(entry.Activity.Blocked));
+        Assert.All(Entries, entry => Assert.Equal(Outcome.WouldBeBlocked, entry.Activity.Outcome));
     }
 
     [Fact]

@@ -29,7 +29,7 @@ public sealed class LockdownAuthorizationFilter : IAsyncAuthorizationFilter
     /// <param name="killSwitch">Switches the plugin off.</param>
     /// <param name="configuration">The settings.</param>
     /// <param name="rules">The rules for each kind of module.</param>
-    /// <param name="activity">Records what is refused.</param>
+    /// <param name="activity">Records what an admin should know of.</param>
     /// <param name="logger">Logger.</param>
     public LockdownAuthorizationFilter(
         ModuleRegistry registry,
@@ -70,14 +70,19 @@ public sealed class LockdownAuthorizationFilter : IAsyncAuthorizationFilter
             }
 
             var verdict = await _rules.Single(rule => rule.Covers(module.Group)).JudgeAsync(context.HttpContext, module, settings).ConfigureAwait(false);
+            var logsOnly = mode == ModuleMode.LogOnly;
             if (verdict.Status is not { } status)
             {
+                if (verdict.Reason.Length > 0 && !logsOnly)
+                {
+                    _activity.Record(context.HttpContext, module, verdict, Outcome.LetIn);
+                }
+
                 return;
             }
 
-            var blocked = mode != ModuleMode.LogOnly;
-            _activity.Record(context.HttpContext, module, verdict, blocked);
-            if (blocked)
+            _activity.Record(context.HttpContext, module, verdict, logsOnly ? Outcome.WouldBeBlocked : Outcome.Blocked);
+            if (!logsOnly)
             {
                 context.Result = new StatusCodeResult(status);
             }

@@ -120,12 +120,13 @@
                 <div class="verticalSection" style="margin-top: 2em;">
                     <h2 class="sectionTitle">Activity</h2>
                     <p>
-                        The last 500 kinds of request that were blocked, or would have been. This list is lost when Jellyfin restarts.
+                        The last 500 kinds of request that were blocked, or would have been, and of players let in on a recent
+                        sign-in. This list is lost when Jellyfin restarts.
                         <button id="btnLockdownRefresh" is="emby-button" type="button" class="raised"><span>Refresh</span></button>
                     </p>
                     <p>
-                        To be told when something is blocked, install the Webhook plugin and tick Plugin Alerts for one of its
-                        destinations.
+                        To be told when something is blocked, or a player is let in, install the Webhook plugin and tick Plugin
+                        Alerts for one of its destinations.
                     </p>
                     <div id="lockdownActivity" class="lockdownScroll"></div>
                 </div>
@@ -341,7 +342,7 @@
                             what.Address,
                             what.Item,
                             what.Reason,
-                            what.Blocked ? 'Blocked' : 'Would be blocked',
+                            { Blocked: 'Blocked', WouldBeBlocked: 'Would be blocked', LetIn: 'Let in' }[what.Outcome],
                             String(entry.Count)
                         ];
                     }), 'Nothing yet.');

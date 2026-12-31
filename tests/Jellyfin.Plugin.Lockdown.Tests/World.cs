@@ -8,8 +8,11 @@ using Jellyfin.Plugin.Lockdown.Configuration;
 using Jellyfin.Plugin.Lockdown.Credentials;
 using Jellyfin.Plugin.Lockdown.Filters;
 using Jellyfin.Plugin.Lockdown.Modules;
+using Jellyfin.Plugin.Lockdown.Notifications;
+using Jellyfin.Plugin.Webhook;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Net;
+using MediaBrowser.Common.Plugins;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Chapters;
 using MediaBrowser.Controller.Configuration;
@@ -73,6 +76,12 @@ public sealed class World : IDisposable
         Images.GetImageCacheTag(Arg.Any<User>()).Returns(call =>
             call.Arg<User>() is { ProfileImage: { } picture } user ? Tag(user.Username, picture.LastModified) : null);
         BaseItem.ChapterManager = Chapters;
+        var plugins = Substitute.For<IPluginManager>();
+        plugins.GetPlugin(WebhookBridge.WebhookId).Returns(_ => Webhook is null ? null : new LocalPlugin(Folder, true, new PluginManifest()) { Instance = Webhook });
+        var server = Substitute.For<IServerApplicationHost>();
+        server.SystemId.Returns("server-id");
+        server.FriendlyName.Returns("The \"server\"");
+        server.ApplicationVersionString.Returns("12.4.0");
 
         var services = new ServiceCollection();
         services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Log));
@@ -91,7 +100,10 @@ public sealed class World : IDisposable
         services.AddSingleton(configuration);
         services.AddSingleton(descriptors);
         services.AddScoped(_ => keys);
-        new PluginServiceRegistrator().RegisterServices(services, Substitute.For<IServerApplicationHost>());
+        services.AddSingleton(plugins);
+        services.AddSingleton(server);
+        services.AddScoped(_ => Sender);
+        new PluginServiceRegistrator().RegisterServices(services, server);
         services.AddSingleton<SettingsStore>(provider => new Store(this, provider.GetRequiredService<ModuleRegistry>()));
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
@@ -127,6 +139,11 @@ public sealed class World : IDisposable
     public ITranscodeManager Transcodes { get; } = Substitute.For<ITranscodeManager>();
 
     public ISessionManager Sessions { get; } = Substitute.For<ISessionManager>();
+
+    /// <summary>Gets or sets the Webhook plugin, or <c>null</c> on a server that does not have it.</summary>
+    public IPlugin? Webhook { get; set; }
+
+    public IWebhookSender Sender { get; } = Substitute.For<IWebhookSender>();
 
     public LockdownPaths Paths => Get<LockdownPaths>();
 

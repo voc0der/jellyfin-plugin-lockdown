@@ -4,10 +4,10 @@
 // neither uses nor disturbs another project's emulators.
 
 import { execFile, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { download } from './download.mjs';
 import { HARNESS_ROOT, sleep, until } from './stack.mjs';
 
 const exec = promisify(execFile);
@@ -36,29 +36,6 @@ function tool(...path) {
   }
 
   return join(SDK, ...path);
-}
-
-const sha256Of = bytes => createHash('sha256').update(bytes).digest('hex');
-
-// A released app, pinned by checksum so that a replaced download fails the run.
-export async function download({ url, sha256 }) {
-  const target = join(HARNESS_ROOT, '.cache', basename(new URL(url).pathname));
-  const cached = await readFile(target).catch(() => null);
-  if (cached && sha256Of(cached) === sha256) {
-    return target;
-  }
-
-  await mkdir(join(HARNESS_ROOT, '.cache'), { recursive: true });
-  const partial = `${target}.partial`;
-  await exec('curl', ['--fail', '--silent', '--show-error', '--location', '--output', partial, url]);
-  const actual = sha256Of(await readFile(partial));
-  if (actual !== sha256) {
-    await rm(partial, { force: true });
-    throw new Error(`${url} has SHA-256 ${actual}, not the pinned ${sha256}.`);
-  }
-
-  await rename(partial, target);
-  return target;
 }
 
 // Where an app writes the name of what has the focus.

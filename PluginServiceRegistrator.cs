@@ -3,6 +3,7 @@ using Jellyfin.Plugin.Lockdown.Credentials;
 using Jellyfin.Plugin.Lockdown.Diagnostics;
 using Jellyfin.Plugin.Lockdown.Filters;
 using Jellyfin.Plugin.Lockdown.Modules;
+using Jellyfin.Plugin.Lockdown.Notifications;
 using Jellyfin.Plugin.Lockdown.Rules;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
@@ -45,12 +46,16 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<StartupAudit>();
         serviceCollection.AddHostedService(provider => provider.GetRequiredService<StartupAudit>());
         serviceCollection.AddHostedService<GrantRenewal>();
+        serviceCollection.AddSingleton<WebhookBridge>();
+        serviceCollection.AddSingleton<BlockedNotifier>();
+        serviceCollection.AddHostedService(provider => provider.GetRequiredService<BlockedNotifier>());
 
         serviceCollection.AddSingleton<LockdownAuthorizationFilter>();
         serviceCollection.AddSingleton<PlaybackInfoFilter>();
         serviceCollection.AddSingleton<LivePlaylistFilter>();
         serviceCollection.AddSingleton<PublicUsersResultFilter>();
         serviceCollection.AddSingleton<RecentLoginFilter>();
+        serviceCollection.AddSingleton<WebhookPageFilter>();
         serviceCollection.PostConfigure<MvcOptions>(options =>
         {
             options.Filters.AddService<LockdownAuthorizationFilter>();
@@ -58,6 +63,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             options.Filters.AddService<LivePlaylistFilter>();
             options.Filters.AddService<PublicUsersResultFilter>();
             options.Filters.AddService<RecentLoginFilter>();
+            options.Filters.AddService<WebhookPageFilter>();
         });
     }
 }

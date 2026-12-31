@@ -13,6 +13,7 @@ build of the plugin, in throwaway containers and emulators.
 | scripted requests, across a restart | `restart.spec.mjs` | yes |
 | the user list, Jellyfin Web's sign-in screen, and the setup wizard of a new server | `users.spec.mjs` | yes |
 | Jellyfin Web, and the settings page | `web.spec.mjs` | yes |
+| the settings page of the Webhook plugin, what it sends, and what is left when Lockdown is removed | `webhook.spec.mjs` | yes |
 | Jellyfin for Android 2.7.3, both built-in players | `devices.mjs android` | no |
 | Jellyfin for Android TV 0.20.3 | `devices.mjs android-tv` | no |
 | Wholphin 1.1.2 | `devices.mjs wholphin` | no |
@@ -70,6 +71,9 @@ and one VP9, because Playwright's Chromium cannot play H.264. A third has styled
 they name, and the private film is a copy of it. The private library also has a short film with chapters,
 because Jellyfin takes pictures of those. Films, people, genres, studios, artists and users get a picture
 each, and all of them are the same one: tags do not depend on what is in it.
+
+The Webhook plugin is the released one, pinned by SHA-256 in `webhook.spec.mjs`, and is kept in `.cache`. It sends to
+`harness/receiver.pl`, which runs in Jellyfin's container.
 
 Live TV comes from `harness/tuner.pl`, which runs in Jellyfin's container and sends a test pattern to whoever
 connects. A spec that needs it calls `addLiveTv`, and only a user made with `{ tv: true }` may watch.

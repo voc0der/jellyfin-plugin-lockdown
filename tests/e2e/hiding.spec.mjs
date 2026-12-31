@@ -87,12 +87,15 @@ test('a stranger gets Jellyfin Web\'s own page', async () => {
   await hide();
   const original = await (await fetch(`${stock}/web/index.html`)).text();
   expect(original).not.toMatch(NAMES);
-  const loader = /<script>[^]*?<\/script>/;
+  const end = original.indexOf('</head>');
   for (const path of ['/web/', '/web/index.html', '/web//index.html', '/web/%69ndex.html?x=1']) {
     const page = await answer(base, path, 'GET', { ...STRANGER, 'If-None-Match': '*', Range: 'bytes=0-9', 'Accept-Encoding': 'br' });
     expect(page.status, path).toBe(200);
-    expect(page.body.replace(loader, ''), path).toBe(original);
-    expect(page.body.match(loader)[0]).not.toMatch(NAMES);
+    // With what loads it again after signing in, at the end of its head.
+    const rest = end + page.body.length - original.length;
+    expect(page.body.slice(0, end) + page.body.slice(rest), path).toBe(original);
+    expect(page.body.slice(end, rest)).toMatch(/^<script>\(function/);
+    expect(page.body).not.toMatch(NAMES);
     expect(Object.fromEntries(page.headers), path).toMatchObject({ 'content-type': 'text/html', 'cache-control': 'no-cache' });
     expect(page.headers.map(([name]) => name).filter(name => /etag|modified|encoding|range/.test(name)), path).toEqual([]);
   }

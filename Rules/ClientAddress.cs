@@ -3,6 +3,7 @@ using MediaBrowser.Common.Extensions;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Controller.Configuration;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.Lockdown.Rules;
 
@@ -11,6 +12,8 @@ namespace Jellyfin.Plugin.Lockdown.Rules;
 /// </summary>
 public sealed class ClientAddress
 {
+    private const string ForwardedFor = "X-Forwarded-For";
+
     // What a proxy adds. Jellyfin takes the X-Forwarded headers out if it knows the proxy, and leaves
     // X-Original ones in their place.
     private static readonly string[] _forwarding = ["Forwarded", "Via", "X-Forwarded-", "X-Original-", "X-Real-IP"];
@@ -58,10 +61,19 @@ public sealed class ClientAddress
     {
         ArgumentNullException.ThrowIfNull(http);
 
-        // Jellyfin takes out of this header what it believes. Anything left is either from a proxy it
-        // does not know or made up by the caller.
-        return http.Request.Headers.ContainsKey("X-Forwarded-For") ? null : http.GetNormalizedRemoteIP();
+        var address = http.GetNormalizedRemoteIP();
+        return !http.Request.Headers.ContainsKey(ForwardedFor) || IsNamedTwice(http, address) ? address : null;
     }
+
+    // Jellyfin takes out of the header what its Known Proxies wrote, and goes by the last of that. Proxies
+    // in a row that know each other all write down the caller, so the next entry is the same address again,
+    // and anything before it was made up by the caller. Any other entry means that the address passed the
+    // request on for someone else: it is a proxy that Jellyfin does not know.
+    private static bool IsNamedTwice(HttpContext http, IPAddress address)
+        => http.Request.Headers.GetCommaSeparatedValues(ForwardedFor) is [.., var last]
+            && IPEndPoint.TryParse(last, out var next)
+            && (next.Address.IsIPv4MappedToIPv6 ? next.Address.MapToIPv4() : next.Address).Equals(address)
+            && http.RequestServices.GetRequiredService<IServerConfigurationManager>().GetNetworkConfiguration().KnownProxies.Length > 0;
 
     /// <summary>
     /// Checks whether a request comes from the server itself, by loopback or by an address of its own,

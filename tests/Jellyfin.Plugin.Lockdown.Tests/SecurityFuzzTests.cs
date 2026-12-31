@@ -189,7 +189,7 @@ public sealed class SecurityFuzzTests : IDisposable
         _world.Settings.LoginNetworks = ["10.0.0.0/8", "fd00::/8"];
         _world.Set([.. modules.Select(module => (module.Id, ModuleMode.RestrictToNetworks)), ("LiveTvFiles", ModuleMode.Enforce)]);
         var actions = modules.SelectMany(module => module.Actions).ToArray();
-        string[] claims = ["10.0.0.1", "127.0.0.1", "::1", "fd00::1", "10.0.0.1, 203.0.113.7", "for=10.0.0.1", "for=\"[::1]\"", "203.0.113.7,10.0.0.1", "localhost"];
+        string[] claims = ["10.0.0.1", "10.0.0.9", "10.0.0.9, 10.0.0.9", "127.0.0.1", "::1", "fd00::1", "10.0.0.1, 203.0.113.7", "for=10.0.0.1", "for=\"[::1]\"", "203.0.113.7,10.0.0.1", "localhost"];
         string[] proxied = ["X-Forwarded-For", "x-forwarded-for", "X-FORWARDED-FOR"];
 
         return new FuzzCampaign(_output).Run(

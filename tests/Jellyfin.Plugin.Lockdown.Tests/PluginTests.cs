@@ -112,6 +112,7 @@ public sealed class PluginTests : IDisposable
             filter => Assert.Same(world.Get<PlaybackInfoFilter>(), filter),
             filter => Assert.Same(world.Get<LivePlaylistFilter>(), filter),
             filter => Assert.Same(world.Get<PublicUsersResultFilter>(), filter),
-            filter => Assert.Same(world.Get<RecentLoginFilter>(), filter));
+            filter => Assert.Same(world.Get<RecentLoginFilter>(), filter),
+            filter => Assert.Same(world.Get<WebhookPageFilter>(), filter));
     }
 }

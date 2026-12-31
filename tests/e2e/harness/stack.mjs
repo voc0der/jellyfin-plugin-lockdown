@@ -293,7 +293,7 @@ export async function signIn(base, user, { client = 'Lockdown harness', device =
   return { token: session.AccessToken, id: session.User.Id };
 }
 
-async function runWizard(base) {
+export async function runWizard(base) {
   await retry(() => jellyfin(base, 'POST', '/Startup/Configuration', {
     body: { UICulture: 'en-US', MetadataCountryCode: 'US', PreferredMetadataLanguage: 'en' }
   }));
@@ -484,9 +484,10 @@ export const network = (base, token) => jellyfin(base, 'GET', '/System/Configura
 export const setNetwork = (base, token, settings) => jellyfin(base, 'POST', '/System/Configuration/network', { token, body: settings });
 
 // A Jellyfin whose setup wizard has not run, with the plugin already in place and set to `modes`. Only
-// these tests may use what the pre-login modules cover.
-export async function startFresh(modes) {
+// these tests may use what the pre-login modules cover. `others` are folders of other plugins to install.
+export async function startFresh(modes, others = []) {
   await remove(FRESH);
+  await rm(join(HARNESS_ROOT, '.build', 'fresh'), { recursive: true, force: true });
   const settings = join(HARNESS_ROOT, '.build', 'fresh', 'plugins', 'configurations');
   await mkdir(settings, { recursive: true });
   await writeFile(join(settings, 'Jellyfin.Plugin.Lockdown.xml'), `<?xml version="1.0" encoding="utf-8"?>
@@ -499,7 +500,7 @@ ${HOME.map(entry => `    <string>${entry}</string>`).join('\n')}
   </LoginNetworks>
 </PluginConfiguration>
 `);
-  await exec('cp', ['-r', join(HARNESS_ROOT, '.build', 'plugins', 'Lockdown_1.0.0.0'), join(HARNESS_ROOT, '.build', 'fresh', 'plugins')]);
+  await exec('cp', ['-r', join(HARNESS_ROOT, '.build', 'plugins', 'Lockdown_1.0.0.0'), ...others, join(HARNESS_ROOT, '.build', 'fresh', 'plugins')]);
   const base = await createServer(FRESH, [[join(HARNESS_ROOT, '.build', 'fresh', 'plugins'), '/config/']]);
   await waitForServer(base);
   return base;
@@ -508,17 +509,28 @@ ${HOME.map(entry => `    <string>${entry}</string>`).join('\n')}
 export const stopFresh = () => remove(FRESH);
 
 // `at` is where it will answer, if that is about to change.
-export async function restart(at) {
-  await docker('restart', JELLYFIN);
+export async function restart(at, name = JELLYFIN) {
+  await docker('restart', name);
   await waitForServer(at);
 }
+
+export const restartFresh = at => restart(at, FRESH);
 
 export const serverLog = async () => {
   const { stdout, stderr } = await exec('docker', ['logs', JELLYFIN], { maxBuffer: 256 * 1024 * 1024 });
   return stdout + stderr;
 };
 
-export const inServer = command => docker('exec', JELLYFIN, 'sh', '-c', command);
+export const inServer = (command, name = JELLYFIN) => docker('exec', name, 'sh', '-c', command);
+
+// Something in the fresh Jellyfin's container for it to send notifications to, at this address.
+export const RECEIVER = 'http://127.0.0.1:9100/';
+export async function startReceiver() {
+  await dockerCopy(join(HERE, 'receiver.pl'), `${FRESH}:/tmp/receiver.pl`);
+  await inServer('perl /tmp/receiver.pl', FRESH);
+}
+
+export const received = async () => (await inServer('cat /tmp/received', FRESH)).split('\n').filter(Boolean);
 
 function writeInServer(path, text) {
   const running = exec('docker', ['exec', '-i', JELLYFIN, 'sh', '-c', `cat > ${path}`]);

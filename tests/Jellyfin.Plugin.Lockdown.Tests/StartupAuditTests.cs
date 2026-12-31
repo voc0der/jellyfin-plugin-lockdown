@@ -51,16 +51,24 @@ public class StartupAuditTests
             Action("Other", "Open", "Other/Open", "GET", "HEAD"),
             Action("Other", "Protected", "Other/Protected", new AuthorizeAttribute()),
             Action("Other", "Reopened", "Other/Reopened", new AuthorizeAttribute(), new AllowAnonymousAttribute()),
+
+            // One action with two paths, and one path that has an action for each method.
+            Action("Other", "Twice", "Other/b", "GET"),
+            Action("Other", "Twice", "Other/a", "GET", "POST"),
+
+            // What ASP.NET makes of a class that is only named like a controller.
+            new ControllerActionDescriptor { ControllerName = "Limit", ActionName = "Apply", EndpointMetadata = [], ControllerTypeInfo = typeof(StartupAuditTests).GetTypeInfo() },
             new()
         ];
         using var world = new World([.. Everything(), .. others]);
 
         Assert.Equal(
             [
-                new OpenEndpoint("GET, HEAD", "/Other/Open", "Other: Open", "Jellyfin.Plugin.Lockdown.Tests"),
-                new OpenEndpoint(string.Empty, "/Other/Reopened", "Other: Reopened", "Jellyfin.Plugin.Lockdown.Tests")
+                ("Jellyfin.Plugin.Lockdown.Tests/Other.Twice", "GET, POST", "/Other/a /Other/b", "Other: Twice", "Jellyfin.Plugin.Lockdown.Tests"),
+                ("Jellyfin.Plugin.Lockdown.Tests/Other.Open", "GET, HEAD", "/Other/Open", "Other: Open", "Jellyfin.Plugin.Lockdown.Tests"),
+                ("Jellyfin.Plugin.Lockdown.Tests/Other.Reopened", string.Empty, "/Other/Reopened", "Other: Reopened", "Jellyfin.Plugin.Lockdown.Tests")
             ],
-            (await Audit(world)).OpenEndpoints);
+            (await Audit(world)).OpenEndpoints.Select(endpoint => (endpoint.Id, endpoint.Methods, string.Join(' ', endpoint.Paths), endpoint.Action, endpoint.Source)));
     }
 
     [Fact]
@@ -133,15 +141,16 @@ public class StartupAuditTests
     [Fact]
     public async Task TheStatusHasEverythingTheSettingsPageReads()
     {
-        using var world = new World(Everything());
+        using var world = new World([.. Everything(), Action("Other", "Open", "Other/Open", "GET")]);
         await Audit(world);
         var status = JsonSerializer.SerializeToElement(Controller(world).GetStatus().Value);
         var module = status.GetProperty("Modules").EnumerateArray().First();
+        var endpoint = status.GetProperty("OpenEndpoints").EnumerateArray().First();
 
         await using var stream = typeof(Plugin).Assembly.GetManifestResourceStream("Jellyfin.Plugin.Lockdown.Configuration.configPage.html")!;
         using var reader = new StreamReader(stream);
         var page = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
-        foreach (var (name, element) in new[] { ("status", status), ("module", module) })
+        foreach (var (name, element) in new[] { ("status", status), ("module", module), ("endpoint", endpoint) })
         {
             var read = Regex.Matches(page, $@"\b{name}\.([A-Z]\w+)").Select(match => match.Groups[1].Value).Distinct().ToArray();
             Assert.NotEmpty(read);

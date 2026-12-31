@@ -28,7 +28,8 @@
   </a>
 </p>
 
-A Jellyfin plugin that puts authentication on the endpoints Jellyfin serves without it.
+A Jellyfin plugin that puts authentication on the endpoints Jellyfin serves without it, and hides your plugins from
+people who are not signed in.
 
 > [!TIP]
 > **Locked out?** Create an empty file called `lockdown.disabled` in the `lockdown` folder inside
@@ -122,6 +123,8 @@ Each module is set on its own, under Dashboard, Plugins, Lockdown. A change take
 The buttons at the top of the page fill in the form for you, and change nothing until you save.
 **Recommended** is Enforce for the media modules and Trim for the user list. **Everything** picks the strictest
 mode of each module, and warns you first: expect blank artwork, and nobody outside the allow list can connect.
+Both also [hide your plugins](#hiding-plugins) and set the [other open endpoints](#other-open-endpoints) that Lockdown
+knows. **Log only** and **Everything off** do the opposite.
 
 At startup Lockdown compares its modules with the endpoints the server really has. If a Jellyfin
 upgrade renames one, its module is marked **Not protecting** on the settings page and in the log. The
@@ -203,12 +206,72 @@ the same address in the last 4 hours, or as long as you set.
 It cannot tell people at one address apart. Everyone behind the same public address, such as a household, an office
 or a mobile network, gets in as well. API keys do not count as someone signed in.
 
+The activity table lists each player let in this way, with its address and the user whose sign-in it was, unless its
+module is on Log only. [Notifications](#notifications) include them too.
+
+## Hiding plugins
+
+Off unless you turn it on. With **Hide plugins from strangers** on, nobody can tell from outside which plugins you have:
+
+- every address of a plugin answers like one that does not exist, whether it is open or asks for a login;
+- so do the settings pages and icons of plugins, Lockdown's included, and the list of Jellyfin's API at `/api-docs`;
+- Jellyfin Web's page comes without the scripts and styles that plugins add to it.
+
+A stranger is anyone who sends no valid login, from an address where nobody was signed in during the last 24 hours.
+Browsers send no login with scripts, styles and pictures, so the address has to count as well. Everyone behind the same
+public address as someone who is signed in sees plugins, and so do the addresses on the pre-login allow list.
+
+- **Signing in** still works with SSO Authentication, from its buttons and automatically. The addresses that needs stay
+  visible. After a password or Quick Connect from a new address, Jellyfin Web loads its page once more, and then has
+  everything that plugins add.
+- **The sign-in screen** has nothing from plugins for strangers, such as the animations of Seasonals.
+- **An endpoint that has to answer strangers**, such as one that another server calls or one of another sign-in plugin,
+  can be left visible in the list of [other open endpoints](#other-open-endpoints). The activity table lists each open
+  endpoint that a stranger was not shown.
+- **Behind a reverse proxy**, add it to Known Proxies in Jellyfin's networking settings first. Lockdown does not save this
+  setting while it cannot tell your own address.
+- **After Jellyfin restarts**, an address is known again as soon as someone signed in there uses it.
+
+The sign-in screen still shows that this is a Jellyfin server, and your own login message and custom CSS.
+
+## Other open endpoints
+
+The settings page also lists every other endpoint that answers without a login. Jellyfin 12.4 has none of its own left
+there, so these come from your other plugins. Tick one, and Lockdown answers it only for people who are signed in and
+for API keys. Nothing is ticked until you do it.
+
+Many have to stay open. Nobody is signed in yet when a sign-in page loads, and browsers send no login with scripts,
+styles and pictures. [Hiding plugins](#hiding-plugins) keeps strangers from those as well. The page says what to do with
+the ones below, and **Recommended** and **Everything** set them for you:
+
+| Plugin | Endpoints | With a login required |
+| --- | --- | --- |
+| Wholphin | the check whether the plugin is there | works, so the presets tick it |
+| Seerr Proxy | requests to Seerr | works, so the presets tick it |
+| Arr Calendar | the script | there is no Calendar |
+| | artwork | pictures stay blank |
+| JavaScript Injector | public scripts | they do not run |
+| | the settings page's style and editor | the page loses its layout and its code editor |
+| Seasonals | settings and files | there are no animations |
+| Seerr Integration | the script | there are no Requests |
+| SSO Authentication | OpenID and SAML sign-in | nobody can sign in with them |
+| | provider names, and the pages | nobody can link an account |
+| ytdl-material | the script | **Show all libraries** is gone from the user settings |
+| | the video stream | videos do not play. The plugin answers only Jellyfin itself |
+
+Newer versions of Arr Calendar, Seerr Integration and ytdl-material ask for a login with their scripts and artwork
+themselves, and those are then no longer listed. The presets leave any endpoint that is not in the table as it is. To see
+what one does with a login required, tick it, use your clients, and look for its path in the activity table.
+
+Lockdown remembers a tick even while the plugin is not installed. If a plugin renames an endpoint, the settings page and
+the server log say that the old one is no longer protected.
+
 ## Notifications
 
 With Jellyfin's [Webhook](https://github.com/jellyfin/jellyfin-plugin-webhook) plugin installed, Lockdown can tell you
-when it blocks something. Open **Dashboard > Plugins > Webhook**, add a destination, and tick **Plugin Alerts** among
-its notification types. For a service that takes JSON, such as Apprise, use a Generic destination with the request
-header `Content-Type: application/json` and this template:
+when it blocks something, or lets in a player on a [recent sign-in](#recent-sign-ins). Open **Dashboard > Plugins >
+Webhook**, add a destination, and tick **Plugin Alerts** among its notification types. For a service that takes JSON,
+such as Apprise, use a Generic destination with the request header `Content-Type: application/json` and this template:
 
 ```handlebars
 {"title": "{{{Name}}}", "body": "{{{Description}}}", "type": "warning"}
@@ -218,13 +281,17 @@ header `Content-Type: application/json` and this template:
 > Jellyfin Android TV at 192.168.1.20 was refused Big Buck Bunny (Video streams). The tag is not one Lockdown signed for
 > this item, or has expired. 2 other kinds of request were blocked too.
 
-- Only requests that were blocked are sent, not those a module on Log only would have blocked.
-- A message goes out within 10 seconds, and then at most one every 5 minutes. The same client, refused at the same
-  address for the same reason, is sent once a day. The activity table has the rest.
+> **Let in by Lockdown**<br>
+> VLC/3.0.21 at 192.168.1.20 was given Big Buck Bunny (Video streams). Nothing says who is asking, but alice was signed
+> in at this address.
+
+- Nothing is sent for modules on Log only.
+- A message goes out within 10 seconds, and then at most one of each kind every 5 minutes. The same client, blocked or
+  let in at the same address for the same reason, is sent once a day. The activity table has the rest.
 - Templates can also use `Module`, `ClientName`, `RemoteEndPoint` (the address), `Item`, `Reason`, `Others` (how many
-  other kinds of request were blocked), `ServerName`, `ServerId`, `ServerVersion`, `Timestamp`, `UtcTimestamp` and
-  `Level`. `NotificationType` is `LockdownBlocked`, to tell it apart in a template that other events share. Other
-  plugins may send theirs under Plugin Alerts as well.
+  other kinds of request were blocked or let in), `ServerName`, `ServerId`, `ServerVersion`, `Timestamp`,
+  `UtcTimestamp` and `Level`. `NotificationType` is `LockdownBlocked` or `LockdownLetIn`, to tell them apart in a
+  template that other events share. Other plugins may send theirs under Plugin Alerts as well.
 - If you remove Lockdown, Webhook keeps its destinations and goes on sending its other events.
 
 ## Good to know

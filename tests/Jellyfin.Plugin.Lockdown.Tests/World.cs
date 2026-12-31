@@ -161,7 +161,10 @@ public sealed class World : IDisposable
             ImageExemptNetworks = Settings.ImageExemptNetworks,
             LoginNetworks = Settings.LoginNetworks,
             AllowRecentLogins = Settings.AllowRecentLogins,
-            RecentLoginMinutes = Settings.RecentLoginMinutes
+            RecentLoginMinutes = Settings.RecentLoginMinutes,
+            LoginRequired = Settings.LoginRequired,
+            HidePlugins = Settings.HidePlugins,
+            ShownToStrangers = Settings.ShownToStrangers
         };
 
     /// <summary>Adds a user, and signs them in.</summary>
@@ -228,9 +231,14 @@ public sealed class World : IDisposable
 
     /// <summary>Asks the filter about an action.</summary>
     /// <returns>The status it is refused with, or <c>null</c> if it is let through.</returns>
-    public async Task<int?> Ask(string controller, string action, HttpContext http)
+    public Task<int?> Ask(string controller, string action, HttpContext http)
+        => Ask(new ControllerActionDescriptor { ControllerName = controller, ActionName = action }, http);
+
+    /// <summary>Asks the filter about an action, as the server describes it.</summary>
+    /// <returns>The status it is refused with, or <c>null</c> if it is let through.</returns>
+    public async Task<int?> Ask(ActionDescriptor action, HttpContext http)
     {
-        var context = new AuthorizationFilterContext(new ActionContext(http, new RouteData(), new ControllerActionDescriptor { ControllerName = controller, ActionName = action }), []);
+        var context = new AuthorizationFilterContext(new ActionContext(http, new RouteData(), action), []);
         await Get<LockdownAuthorizationFilter>().OnAuthorizationAsync(context);
         return (context.Result as StatusCodeResult)?.StatusCode;
     }

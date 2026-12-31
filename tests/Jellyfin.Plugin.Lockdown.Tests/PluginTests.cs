@@ -108,6 +108,7 @@ public sealed class PluginTests : IDisposable
 
         Assert.Collection(
             filters,
+            filter => Assert.Same(world.Get<HiddenPluginPageFilter>(), filter),
             filter => Assert.Same(world.Get<LockdownAuthorizationFilter>(), filter),
             filter => Assert.Same(world.Get<PlaybackInfoFilter>(), filter),
             filter => Assert.Same(world.Get<LivePlaylistFilter>(), filter),

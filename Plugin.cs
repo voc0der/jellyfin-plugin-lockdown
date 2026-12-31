@@ -42,7 +42,7 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override string Name => "Lockdown";
 
     /// <inheritdoc />
-    public override string Description => "Authentication for the endpoints Jellyfin serves without it.";
+    public override string Description => "Authentication for the endpoints Jellyfin serves without it, and plugins hidden from strangers.";
 
     /// <inheritdoc />
     public override Guid Id => Guid.Parse("39ab642a-44c3-43b0-8352-a90a9394c4ae");

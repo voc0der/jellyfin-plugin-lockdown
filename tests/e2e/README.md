@@ -13,6 +13,8 @@ build of the plugin, in throwaway containers and emulators.
 | scripted requests, across a restart | `restart.spec.mjs` | yes |
 | the user list, Jellyfin Web's sign-in screen, and the setup wizard of a new server | `users.spec.mjs` | yes |
 | Jellyfin Web, and the settings page | `web.spec.mjs` | yes |
+| asking a login for another plugin's endpoint, from the settings page | `endpoints.spec.mjs` | yes |
+| what a stranger can tell about the plugins that are installed, and signing in from a new address | `hiding.spec.mjs` | yes |
 | the settings page of the Webhook plugin, what it sends, and what is left when Lockdown is removed | `webhook.spec.mjs` | yes |
 | Jellyfin for Android 2.7.3, both built-in players | `devices.mjs android` | no |
 | Jellyfin for Android TV 0.20.3 | `devices.mjs android-tv` | no |
@@ -72,7 +74,8 @@ they name, and the private film is a copy of it. The private library also has a 
 because Jellyfin takes pictures of those. Films, people, genres, studios, artists and users get a picture
 each, and all of them are the same one: tags do not depend on what is in it.
 
-The Webhook plugin is the released one, pinned by SHA-256 in `webhook.spec.mjs`, and is kept in `.cache`. It sends to
+The Webhook plugin, and those whose open endpoints Lockdown knows, are the released ones, pinned by SHA-256 in
+`webhook.spec.mjs` and `harness/plugins.mjs`, and are kept in `.cache`. Webhook sends to
 `harness/receiver.pl`, which runs in Jellyfin's container.
 
 Live TV comes from `harness/tuner.pl`, which runs in Jellyfin's container and sends a test pattern to whoever

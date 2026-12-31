@@ -88,7 +88,12 @@ public sealed class CredentialResolver
             problem ??= "The login token is not valid";
         }
 
-        if (accepts.HasFlag(CredentialKinds.LegacyToken) && LegacyTokenReader.Find(http.Request) is { } token)
+        string?[] tokens =
+        [
+            accepts.HasFlag(CredentialKinds.LegacyToken) ? LegacyTokenReader.Find(http.Request) : null,
+            accepts.HasFlag(CredentialKinds.ApiKeyHeader) ? LegacyTokenReader.FindApiKeyHeader(http.Request) : null
+        ];
+        foreach (var token in tokens.OfType<string>())
         {
             if (await _legacy.SignInAsync(token).ConfigureAwait(false) is { } principal
                 && await _logins.AllowAsync(principal).ConfigureAwait(false))

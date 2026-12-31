@@ -24,15 +24,26 @@ Issues and pull requests are welcome!
 - `Filters/LivePlaylistFilter.cs` notes who was given the playlist of a live transcode. Its segments have
   addresses with no credentials in them, and Jellyfin ignores the item in such an address, so
   `MediaRequest.FromSegment` asks Jellyfin which transcode the segment belongs to.
-- `Filters/RecentLoginFilter.cs` notes at which address each user was signed in, if an admin has turned that on.
+- `Filters/RecentLoginFilter.cs` notes at which address each user was signed in, if recent sign-ins are on or plugins are
+  hidden.
 - `Rules/NetworkRule.cs` judges the pre-login modules by address alone. `Rules/ClientAddress.cs` is the only place
   that decides whether an address can be believed. A module that could shut an admin out sets `LocksOut`, and
   is then not saved without that admin's own address on the list.
 - `Filters/PublicUsersResultFilter.cs` cuts down the user list. Android clients cannot read a user without
   every field that their SDK calls required, so check there before leaving out another.
-- `Notifications/BlockedNotifier.cs` reads the activity table now and then and hands what is new to the Webhook plugin,
+- `Notifications/ActivityNotifier.cs` reads the activity table now and then and hands what is new to the Webhook plugin,
   through `Notifications/WebhookBridge.cs`. `Filters/WebhookPageFilter.cs` offers the event on Webhook's settings page.
   Never have Webhook save an event type it does not have itself: it would lose all its settings at the next start.
+- `Modules/OpenEndpoint.cs` finds the open endpoints that no module covers. `Rules/LoginRule.cs` asks a login for those an
+  admin has ticked. They are saved by assembly, controller and action name, so a tick outlives a missing plugin.
+- `Modules/KnownEndpoint.cs` says which of them can ask for a login, for the settings page and its presets. Try an endpoint
+  with every client that calls it before adding it, and add its plugin to `tests/e2e/harness/plugins.mjs`. What people
+  sign in with is `SignIn`, and is never hidden.
+- `Rules/Strangers.cs` decides whom plugins are hidden from. `Filters/HiddenEndpointPolicy.cs` takes a plugin's endpoints
+  out of routing, so the server gives the answer it has for an address that does not exist: never write that answer
+  here, or it can be told apart. `Filters/HiddenPluginPageFilter.cs` does settings pages and icons.
+- `Filters/StrangerPage.cs` runs before everything that other plugins put in front of the server, and takes what they added
+  out of Jellyfin Web's page. `Filters/strangerPage.js` loads the page again once someone has signed in.
 - `KillSwitch.cs` is the way back in for an admin who is locked out. Nothing may refuse a request before it is asked.
 - `Credentials/` checks everything a caller can use to show who they are.
 

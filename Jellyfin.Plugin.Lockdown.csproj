@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Configuration/configPage.html" />
+    <EmbeddedResource Include="Filters/strangerPage.js" />
   </ItemGroup>
 
   <ItemGroup>

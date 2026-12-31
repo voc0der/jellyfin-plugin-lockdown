@@ -1,4 +1,4 @@
-// Lockdown's event in the Webhook plugin: offered on its page, sent, and no trouble once Lockdown is gone.
+// Lockdown's events in the Webhook plugin: offered on its page, sent, and no trouble once Lockdown is gone.
 
 import { expect, test } from '@playwright/test';
 import { execFile } from 'node:child_process';
@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { download } from './harness/download.mjs';
 import { signIn as signInToWeb } from './harness/jellyfin-web.mjs';
-import { ADMIN, HARNESS_ROOT, PLUGIN_ID, RECEIVER, jellyfin, received, restartFresh, runWizard, signIn, startFresh, startReceiver, stopFresh, strangerGets } from './harness/stack.mjs';
+import { ADMIN, HARNESS_ROOT, PLUGIN_ID, RECEIVER, configure, jellyfin, received, restartFresh, runWizard, signIn, startFresh, startReceiver, stopFresh, strangerGets } from './harness/stack.mjs';
 
 const WEBHOOK = {
   id: '71552a5a5c5c4350a2aeebe451a30173',
@@ -72,6 +72,23 @@ test('Webhook sends what Lockdown blocks, and goes on without it', async ({ page
     expect(message.body).toMatch(/^Harness TV {2}https\/\/evil\.example everyone at [\d.]+ was refused Unknown item \(Video streams\)\. [A-Z][^.]+\.$/);
   });
 
+  await test.step('so is a player let in because someone is signed in at its address', async () => {
+    await configure({ base, adminToken: token }, { VideoStreams: 'Enforce' }, { AllowRecentLogins: true });
+    await jellyfin(base, 'GET', '/Users/Me', { token });
+    // Past Lockdown, and on to Jellyfin, which has no such film.
+    expect(await strangerGets(`${base}/Videos/${'1'.repeat(32)}/stream?static=true`, 'GET', { 'User-Agent': 'VLC/3.0.21' })).toBe(404);
+    await expect.poll(received, { timeout: 30_000 }).toHaveLength(2);
+    const message = JSON.parse((await received())[1]);
+    expect(message).toEqual({ title: 'Let in by Lockdown', body: expect.any(String), type: 'warning' });
+    expect(message.body).toMatch(new RegExp(`^VLC/3\\.0\\.21 at [\\d.]+ was given Unknown item \\(Video streams\\)\\. Nothing says who is asking, but ${ADMIN.name} was signed in at this address\\.$`));
+
+    await page.goto(`${base}/web/#/configurationpage?name=Lockdown`);
+    const row = page.locator('#lockdownActivity tr').filter({ hasText: 'VLC/3.0.21' });
+    await expect(row.getByRole('cell', { name: 'Let in', exact: true })).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath('let-in.png') });
+  });
+
   await test.step('removing Lockdown leaves the settings of Webhook as they were', async () => {
     const before = await saved();
     await jellyfin(base, 'DELETE', `/Plugins/${lockdown}/1.0.0.0`, { token });
@@ -86,7 +103,7 @@ test('Webhook sends what Lockdown blocks, and goes on without it', async ({ page
   await test.step('it still sends its other events, and its page still saves', async () => {
     await startReceiver();
     await jellyfin(base, 'POST', '/Users/New', { token, body: { Name: 'someone', Password: 'someone-harness-pw' } });
-    await expect.poll(received).toHaveLength(2);
+    await expect.poll(received).toHaveLength(3);
 
     await openPage();
     await expect(types.filter({ hasText: 'User Created' }).locator('input')).toBeChecked();

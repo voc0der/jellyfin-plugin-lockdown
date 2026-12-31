@@ -38,4 +38,22 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets the networks that may use the pre-login endpoints.</summary>
     public string[] LoginNetworks { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the IDs of the open endpoints that no module covers and that Lockdown asks a login for. One
+    /// whose plugin is not there now stays, for when it is back.
+    /// </summary>
+    public string[] LoginRequired { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets a value indicating whether plugins are hidden from strangers: anyone who is not signed in, at
+    /// an address where nobody was lately.
+    /// </summary>
+    public bool HidePlugins { get; set; }
+
+    /// <summary>
+    /// Gets or sets the IDs of the open endpoints that strangers can see all the same. What people are known to
+    /// sign in with need not be here.
+    /// </summary>
+    public string[] ShownToStrangers { get; set; } = [];
 }

@@ -1,13 +1,17 @@
 using Jellyfin.Plugin.Lockdown.Configuration;
 using Jellyfin.Plugin.Lockdown.Credentials;
 using Jellyfin.Plugin.Lockdown.Rules;
+using MediaBrowser.Controller.Authentication;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Lockdown.Filters;
 
 /// <summary>
-/// Notes where signed-in users are, if an admin lets others at the same address in on their account.
+/// Notes where signed-in users are, if an admin lets others at the same address in on their account, or hides
+/// plugins from everyone else.
 /// </summary>
 public sealed class RecentLoginFilter : IResourceFilter
 {
@@ -35,13 +39,28 @@ public sealed class RecentLoginFilter : IResourceFilter
     public void OnResourceExecuting(ResourceExecutingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        Note(context.HttpContext, () => Caller.From(context.HttpContext.User));
+    }
 
+    /// <inheritdoc />
+    public void OnResourceExecuted(ResourceExecutedContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        // Whoever has just signed in, in whichever way: a page they are sent to next asks with no login.
+        if (context.Result is ObjectResult { Value: AuthenticationResult { User: { } user, AccessToken: { Length: > 0 } token } })
+        {
+            Note(context.HttpContext, () => new Caller(user.Id, Caller.Hash(token)));
+        }
+    }
+
+    private void Note(HttpContext http, Func<Caller?> who)
+    {
         try
         {
             // An API key may see everything, and whoever holds it is a program: it vouches for nobody.
-            var http = context.HttpContext;
-            if (_configuration.Current.RecentLoginWindow is not null
-                && Caller.From(http.User) is { IsApiKey: false } caller
+            if (_configuration.Current is { RecentLoginWindow: not null } or { HidesPlugins: true }
+                && who() is { IsApiKey: false } caller
                 && _addresses.Trusted(http) is { } address)
             {
                 _recent.Note(address, caller);
@@ -52,11 +71,5 @@ public sealed class RecentLoginFilter : IResourceFilter
             // This sees every request to the server, and none may fail because of it.
             _logger.LogError(exception, "Could not note where a user is signed in. Players that send no login may be refused");
         }
-    }
-
-    /// <inheritdoc />
-    public void OnResourceExecuted(ResourceExecutedContext context)
-    {
-        // Nothing to do once there is an answer.
     }
 }

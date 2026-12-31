@@ -7,7 +7,9 @@ using Jellyfin.Plugin.Lockdown.Notifications;
 using Jellyfin.Plugin.Lockdown.Rules;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -41,6 +43,13 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<IModuleRule, CredentialRule>();
         serviceCollection.AddSingleton<IModuleRule, PublicUsersRule>();
         serviceCollection.AddSingleton<IModuleRule, NetworkRule>();
+        serviceCollection.AddSingleton<IModuleRule, LoginRule>();
+
+        serviceCollection.AddSingleton<Strangers>();
+        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<MatcherPolicy, HiddenEndpointPolicy>());
+
+        // The first one sees what all the others made of a page.
+        serviceCollection.Insert(0, ServiceDescriptor.Transient<IStartupFilter, StrangerPageStartupFilter>());
 
         serviceCollection.AddSingleton<ActivityLog>();
         serviceCollection.AddSingleton<StartupAudit>();
@@ -50,6 +59,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ActivityNotifier>();
         serviceCollection.AddHostedService(provider => provider.GetRequiredService<ActivityNotifier>());
 
+        serviceCollection.AddSingleton<HiddenPluginPageFilter>();
         serviceCollection.AddSingleton<LockdownAuthorizationFilter>();
         serviceCollection.AddSingleton<PlaybackInfoFilter>();
         serviceCollection.AddSingleton<LivePlaylistFilter>();
@@ -58,6 +68,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<WebhookPageFilter>();
         serviceCollection.PostConfigure<MvcOptions>(options =>
         {
+            options.Filters.AddService<HiddenPluginPageFilter>();
             options.Filters.AddService<LockdownAuthorizationFilter>();
             options.Filters.AddService<PlaybackInfoFilter>();
             options.Filters.AddService<LivePlaylistFilter>();

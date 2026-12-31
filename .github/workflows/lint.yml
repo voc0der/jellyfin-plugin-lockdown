@@ -19,7 +19,7 @@ jobs:
     uses: voc0der/jellyfin-plugins/.github/workflows/plugin-lint.yml@main
     with:
       guid-files: Plugin.cs
-      page-scripts: Configuration/configPage.html
+      page-scripts: Configuration/configPage.html Filters/strangerPage.js
       format-projects: tests/Jellyfin.Plugin.Lockdown.Tests/Jellyfin.Plugin.Lockdown.Tests.csproj
       test-projects: tests/Jellyfin.Plugin.Lockdown.Tests/Jellyfin.Plugin.Lockdown.Tests.csproj
       coverage-minimum: 100

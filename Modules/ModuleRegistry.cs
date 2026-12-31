@@ -13,6 +13,9 @@ public sealed class ModuleRegistry
 
     private static readonly ModuleMode[] _enforceable = [ModuleMode.Off, ModuleMode.LogOnly, ModuleMode.Enforce];
     private static readonly ModuleMode[] _tagged = [ModuleMode.Off, ModuleMode.LogOnly, ModuleMode.RequireTag, ModuleMode.RequireLogin];
+    /// <summary>The module for plugins' settings pages and pictures.</summary>
+    public const string PluginAssets = "PluginAssets";
+
     private static readonly ModuleMode[] _restrictable = [ModuleMode.Off, ModuleMode.LogOnly, ModuleMode.RestrictToNetworks];
 
     private readonly Dictionary<(string Controller, string Action), ModuleDefinition> _byAction;
@@ -249,7 +252,7 @@ public sealed class ModuleRegistry
         },
         new()
         {
-            Id = "PluginAssets",
+            Id = PluginAssets,
             Name = "Plugin pages and images",
             Description = "Plugins' settings pages and pictures.",
             ClientImpact = "Elsewhere, plugins' settings pages do not open, except this one.",

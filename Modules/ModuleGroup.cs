@@ -15,5 +15,8 @@ public enum ModuleGroup
     Users,
 
     /// <summary>Endpoints a client needs before it can sign in.</summary>
-    PreLogin
+    PreLogin,
+
+    /// <summary>Everything else that asks for no login, most of it from other plugins. No module in the registry is one of these.</summary>
+    OpenEndpoints
 }

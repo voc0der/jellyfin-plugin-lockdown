@@ -74,7 +74,10 @@ public sealed class LockdownController : ControllerBase
             _addresses.HasUnknownProxy,
             _addresses.Trusted(HttpContext)?.ToString(),
             _registry.All.Select(module => Describe(module, settings)).ToArray(),
-            _audit.OpenEndpoints);
+            [
+                .. _audit.MissingEndpoints(settings).Select(id => Describe(new OpenEndpoint(id, string.Empty, [id], string.Empty, string.Empty), settings, isMissing: true)),
+                .. _audit.OpenEndpoints.Select(endpoint => Describe(endpoint, settings, isMissing: false))
+            ]);
     }
 
     /// <summary>
@@ -124,6 +127,22 @@ public sealed class LockdownController : ControllerBase
         _tags.Rotate();
         _decisions.Clear();
         return NoContent();
+    }
+
+    private static EndpointStatus Describe(OpenEndpoint endpoint, LockdownSettings settings, bool isMissing)
+    {
+        var known = KnownEndpoint.Find(endpoint.Id);
+        return new EndpointStatus(
+            endpoint.Id,
+            endpoint.Methods,
+            endpoint.Paths,
+            endpoint.Action,
+            endpoint.Source,
+            settings.LoginRequired.Contains(endpoint.Id),
+            isMissing,
+            known.Advice,
+            known.Note,
+            settings.ShowsToStrangers(endpoint.Id));
     }
 
     private ModuleStatus Describe(ModuleDefinition module, LockdownSettings settings)

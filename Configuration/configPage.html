@@ -17,6 +17,12 @@
                 #LockdownConfigPage td { overflow-wrap: anywhere; min-width: 5em; }
                 /* An address broken in the middle of a number reads as another one. */
                 #lockdownActivity td:nth-child(4) { white-space: nowrap; }
+                #LockdownConfigPage #lockdownOpen td { vertical-align: middle; }
+                #lockdownOpen .emby-checkbox-label { height: auto; min-height: 2.35em; margin: 0; }
+                #lockdownOpen .fieldDescription { margin: 0 0 .5em 2.4em; }
+                #lockdownOpen .checkboxLabel { white-space: pre-line; }
+                #lockdownOpen td:first-child { min-width: 20em; }
+                #lockdownOpen tr > :nth-child(2), #lockdownOpen td:nth-child(2) .checkboxLabel { white-space: nowrap; }
             </style>
             <div class="content-primary">
                 <div id="lockdownNotices" role="status"></div>
@@ -63,7 +69,7 @@
                             <textarea id="txtLoginNetworks" class="emby-input" rows="3" spellcheck="false"></textarea>
                             <div class="fieldDescription">
                                 The pre-login modules on Restrict to networks answer only these, and those on Log only record
-                                requests from anywhere else. One per line, as above. <span id="lockdownYourAddress"></span>
+                                requests from anywhere else. Plugins are never hidden from these. One per line, as above. <span id="lockdownYourAddress"></span>
                             </div>
                         </div>
                     </div>
@@ -112,6 +118,41 @@
                         </div>
                     </div>
 
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">Hidden plugins</h2>
+                        <label class="emby-checkbox-label">
+                            <input id="chkHidePlugins" type="checkbox" is="emby-checkbox" />
+                            <span>Hide plugins from strangers</span>
+                        </label>
+                        <div class="fieldDescription">
+                            A stranger is anyone who is not signed in, at an address where nobody was in the last 24 hours. Plugins
+                            answer them as if they were not installed, and are left out of Jellyfin Web's page and of the list of
+                            Jellyfin's API. That includes what plugins add to the sign-in screen, but not what people sign in with.
+                        </div>
+                        <div class="fieldDescription">
+                            Addresses on the pre-login allow list always see plugins. If you use a reverse proxy, Jellyfin must have it
+                            under Known Proxies, or one person who is signed in counts for everyone.
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">Unclassified open endpoints</h2>
+                        <p>
+                            These also answer without a login, and no module covers them. Most are from other plugins. Tick one to
+                            have Lockdown ask for a login.
+                        </p>
+                        <p>
+                            Many have to stay open, such as what people sign in with, and the scripts and pictures of a page: browsers
+                            send no login with those. Lockdown says so where it knows, and Recommended and Everything go by that. For
+                            any other, tick it, use your clients, and look in the activity table for what was blocked.
+                        </p>
+                        <p>
+                            While plugins are hidden, strangers do not see these either. Tick Visible for one that has to answer them,
+                            such as the address of another sign-in plugin, or one that another server calls.
+                        </p>
+                        <div id="lockdownOpen" class="lockdownScroll"></div>
+                    </div>
+
                     <div style="margin-top: 2em;">
                         <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
                     </div>
@@ -129,15 +170,6 @@
                         Alerts for one of its destinations.
                     </p>
                     <div id="lockdownActivity" class="lockdownScroll"></div>
-                </div>
-
-                <div class="verticalSection" style="margin-top: 2em;">
-                    <h2 class="sectionTitle">Unclassified open endpoints</h2>
-                    <p>
-                        These also answer without a login, and no module covers them. Some have to, and some check for one
-                        themselves. Lockdown does not block them.
-                    </p>
-                    <div id="lockdownOpen" class="lockdownScroll"></div>
                 </div>
             </div>
         </div>
@@ -238,7 +270,7 @@
                 rows.forEach(function (cells) {
                     var row = body.insertRow();
                     cells.forEach(function (cell) {
-                        row.insertCell().textContent = cell;
+                        row.insertCell().append(cell);
                     });
                 });
                 target.appendChild(node);
@@ -260,10 +292,15 @@
 
                 var broken = status.Modules.filter(function (module) {
                     return module.MissingActions.length || module.HasUnusableMode;
-                });
+                }).map(function (module) {
+                    return module.Name;
+                }).concat(status.OpenEndpoints.filter(function (endpoint) {
+                    return endpoint.IsMissing;
+                }).map(function (endpoint) {
+                    return endpoint.Id;
+                }));
                 if (broken.length) {
-                    target.appendChild(element('div', 'lockdownNotice', 'Not protecting: '
-                        + broken.map(function (module) { return module.Name; }).join(', ') + '. See below.'));
+                    target.appendChild(element('div', 'lockdownNotice', 'Not protecting: ' + broken.join(', ') + '. See below.'));
                 }
             }
 
@@ -315,10 +352,54 @@
                 });
             }
 
+            function endpointCell(endpoint) {
+                var label = element('label', 'emby-checkbox-label');
+                // Jellyfin Web's createElement takes the name itself, not the object that browsers do.
+                var box = document.createElement('input', 'emby-checkbox');
+                box.type = 'checkbox';
+                box.setAttribute('data-endpoint', endpoint.Id);
+                box.setAttribute('data-advice', endpoint.Advice);
+                box.checked = endpoint.RequiresLogin;
+                label.appendChild(box);
+                label.appendChild(element('span', 'checkboxLabel', endpoint.Paths.join('\n')));
+                var cell = element('div');
+                cell.appendChild(label);
+                if (endpoint.Note) {
+                    cell.appendChild(element('div', 'fieldDescription', endpoint.Note));
+                }
+
+                return cell;
+            }
+
+            function strangersCell(endpoint) {
+                var label = element('label', 'emby-checkbox-label');
+                var box = document.createElement('input', 'emby-checkbox');
+                box.type = 'checkbox';
+                box.setAttribute('data-shown', endpoint.Id);
+                box.checked = endpoint.ShownToStrangers;
+                // Lockdown never hides what people are known to sign in with.
+                box.disabled = endpoint.Advice === 'SignIn';
+                label.appendChild(box);
+                label.appendChild(element('span', 'checkboxLabel', 'Visible'));
+                return label;
+            }
+
             function showOpenEndpoints() {
-                table(byId('lockdownOpen'), ['Method', 'Path', 'Action', 'From'], status.OpenEndpoints.map(function (endpoint) {
-                    return [endpoint.Methods, endpoint.Route, endpoint.Action, endpoint.Source];
+                table(byId('lockdownOpen'), ['Require a login', 'To strangers', 'Method', 'Action', 'From'], status.OpenEndpoints.map(function (endpoint) {
+                    return [
+                        endpointCell(endpoint),
+                        strangersCell(endpoint),
+                        endpoint.Methods,
+                        endpoint.IsMissing
+                            ? element('span', 'lockdownBad', 'Not on this server. Its plugin may be gone, or have given it another name.')
+                            : endpoint.Action,
+                        endpoint.Source
+                    ];
                 }), 'None.');
+            }
+
+            function endpointBoxes() {
+                return Array.prototype.slice.call(page.querySelectorAll('input[data-endpoint]'));
             }
 
             function loadStatus() {
@@ -364,6 +445,7 @@
                     byId('txtGrantHours').value = settings.GrantHours;
                     byId('chkAllowRecentLogins').checked = settings.AllowRecentLogins;
                     byId('txtRecentLoginMinutes').value = settings.RecentLoginMinutes;
+                    byId('chkHidePlugins').checked = settings.HidePlugins;
                 });
             }
 
@@ -386,6 +468,9 @@
                 everything: function (module) { return module.Modes[module.Modes.length - 1]; }
             };
 
+            // Whether a preset that blocks things ticks an open endpoint. One that is not known stays as it is.
+            var ticks = { RequireLogin: true, KeepOpen: false, SignIn: false };
+
             function applyPreset(name) {
                 status.Modules.forEach(function (module) {
                     var mode = presets[name](module);
@@ -393,6 +478,15 @@
                         byId('lockdownMode' + module.Id).value = mode;
                     }
                 });
+                var blocks = name === 'recommended' || name === 'everything';
+                byId('chkHidePlugins').checked = blocks;
+                endpointBoxes().forEach(function (box) {
+                    var ticked = blocks ? ticks[box.getAttribute('data-advice')] : false;
+                    if (ticked !== undefined) {
+                        box.checked = ticked;
+                    }
+                });
+
                 byId('lockdownPresetNote').textContent = 'Filled in. Press Save to use it.';
             }
 
@@ -413,7 +507,18 @@
                     ImageExemptNetworks: lines('txtImageExemptNetworks'),
                     LoginNetworks: lines('txtLoginNetworks'),
                     AllowRecentLogins: byId('chkAllowRecentLogins').checked,
-                    RecentLoginMinutes: parseInt(byId('txtRecentLoginMinutes').value, 10)
+                    RecentLoginMinutes: parseInt(byId('txtRecentLoginMinutes').value, 10),
+                    LoginRequired: endpointBoxes().filter(function (box) {
+                        return box.checked;
+                    }).map(function (box) {
+                        return box.getAttribute('data-endpoint');
+                    }),
+                    HidePlugins: byId('chkHidePlugins').checked,
+                    ShownToStrangers: Array.prototype.filter.call(page.querySelectorAll('input[data-shown]'), function (box) {
+                        return box.checked && !box.disabled;
+                    }).map(function (box) {
+                        return box.getAttribute('data-shown');
+                    })
                 }).then(function () {
                     Dashboard.processPluginConfigurationUpdateResult();
                     return load();

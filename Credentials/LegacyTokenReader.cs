@@ -41,6 +41,17 @@ public sealed class LegacyTokenReader
     }
 
     /// <summary>
+    /// Finds the token a request carries as <c>X-Api-Key</c>.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <returns>The token as sent, or <c>null</c> if there is none.</returns>
+    public static string? FindApiKeyHeader(HttpRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return Header(request, "X-Api-Key");
+    }
+
+    /// <summary>
     /// Finds who a token belongs to.
     /// </summary>
     /// <param name="token">The token as sent.</param>

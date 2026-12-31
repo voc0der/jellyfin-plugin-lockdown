@@ -25,5 +25,8 @@ public enum CredentialKinds
     AttachmentPass = 16,
 
     /// <summary>The address a signed-in caller was just given an HLS playlist at.</summary>
-    Playlist = 32
+    Playlist = 32,
+
+    /// <summary>A login sent as <c>X-Api-Key</c>, which Seerr Proxy takes from apps that make requests.</summary>
+    ApiKeyHeader = 64
 }

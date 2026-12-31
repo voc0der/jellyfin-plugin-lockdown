@@ -52,7 +52,7 @@ public sealed class LockdownAuthorizationFilter : IAsyncAuthorizationFilter
     {
         ArgumentNullException.ThrowIfNull(context);
         if (context.ActionDescriptor is not ControllerActionDescriptor action
-            || _registry.Find(action.ControllerName, action.ActionName) is not { } module
+            || (_registry.Find(action.ControllerName, action.ActionName) ?? OpenEndpoint.ModuleFor(action)) is not { } module
             || _killSwitch.IsOn)
         {
             return;

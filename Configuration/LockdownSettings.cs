@@ -17,6 +17,8 @@ public sealed class LockdownSettings
 
     private readonly Dictionary<string, ModuleMode> _modes;
     private readonly string[] _signedTagClients;
+    private readonly HashSet<string> _loginRequired;
+    private readonly HashSet<string> _shownToStrangers;
 
     private LockdownSettings(PluginConfiguration configuration, ModuleRegistry registry)
     {
@@ -45,6 +47,9 @@ public sealed class LockdownSettings
         ModulesWithUnusableMode = ignored;
         GrantLifetime = TimeSpan.FromHours(Math.Clamp(configuration.GrantHours, MinimumGrantHours, MaximumGrantHours));
         _signedTagClients = (configuration.SignedTagClients ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name.Trim()).ToArray();
+        _loginRequired = (configuration.LoginRequired ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).ToHashSet(StringComparer.Ordinal);
+        _shownToStrangers = (configuration.ShownToStrangers ?? []).ToHashSet(StringComparer.Ordinal);
+        HidesPlugins = configuration.HidePlugins;
         MediaExemptNetworks = new NetworkList(configuration.MediaExemptNetworks);
         ImageExemptNetworks = new NetworkList(configuration.ImageExemptNetworks);
         LoginNetworks = new NetworkList(configuration.LoginNetworks);
@@ -55,6 +60,12 @@ public sealed class LockdownSettings
 
     /// <summary>Gets the modules whose saved mode this version cannot carry out. They only log.</summary>
     public IReadOnlyList<string> ModulesWithUnusableMode { get; }
+
+    /// <summary>Gets the IDs of the open endpoints that Lockdown asks a login for.</summary>
+    public IReadOnlyCollection<string> LoginRequired => _loginRequired;
+
+    /// <summary>Gets a value indicating whether plugins are hidden from strangers.</summary>
+    public bool HidesPlugins { get; }
 
     /// <summary>Gets how long a grant or signed tag lasts.</summary>
     public TimeSpan GrantLifetime { get; }
@@ -132,6 +143,11 @@ public sealed class LockdownSettings
                 .SelectMany(networks => networks ?? [])
                 .Where(entry => !NetworkList.TryParse(entry, out _))
                 .Select(entry => $"\"{entry}\" is not a network. Write one as 192.168.1.0/24 or fd00::/8, or a single address."));
+        if (configuration.HidePlugins && http is not null && ClientAddress.Of(http) is null)
+        {
+            problems.Add("Lockdown cannot tell your address, because you came through a proxy that is not under Known Proxies in Jellyfin's networking settings. Hiding plugins would hide their settings pages from you too.");
+        }
+
         problems.AddRange(Lockouts(configuration, registry, http));
         return problems;
     }
@@ -144,8 +160,16 @@ public sealed class LockdownSettings
     public ModuleMode ModeOf(ModuleDefinition module)
     {
         ArgumentNullException.ThrowIfNull(module);
-        return _modes[module.Id];
+        return module.Group != ModuleGroup.OpenEndpoints ? _modes[module.Id]
+            : _loginRequired.Contains(module.Id) ? ModuleMode.RequireLogin : ModuleMode.Off;
     }
+
+    /// <summary>
+    /// Checks whether strangers can see an open endpoint while plugins are hidden from them.
+    /// </summary>
+    /// <param name="id">The name it is saved under.</param>
+    /// <returns><c>true</c> if people sign in with it, or an admin says so.</returns>
+    public bool ShowsToStrangers(string id) => KnownEndpoint.Find(id).Advice == EndpointAdvice.SignIn || _shownToStrangers.Contains(id);
 
     /// <summary>
     /// Checks whether a client is one that is given a signed tag.

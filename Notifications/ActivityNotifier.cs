@@ -108,7 +108,8 @@ public sealed class ActivityNotifier : BackgroundService
         var client = Name(activity.Client);
         var item = Text(activity.Item);
         var reason = Text(activity.Reason);
-        var what = item.Length == 0 ? activity.Module : $"{item} ({activity.Module})";
+        var module = Text(activity.Module);
+        var what = item.Length == 0 ? module : $"{item} ({module})";
         var more = others switch
         {
             0 => string.Empty,
@@ -126,7 +127,7 @@ public sealed class ActivityNotifier : BackgroundService
             ["Level"] = subject.Level,
             ["Name"] = subject.Title,
             ["Description"] = $"{client} at {activity.Address} {subject.Verb} {what}. {reason}.{more}",
-            ["Module"] = activity.Module,
+            ["Module"] = module,
             ["ClientName"] = client,
             ["RemoteEndPoint"] = activity.Address,
             ["Item"] = item,

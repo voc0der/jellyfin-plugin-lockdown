@@ -6,7 +6,8 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace Jellyfin.Plugin.Lockdown.Filters;
 
 /// <summary>
-/// Offers Lockdown's event on the Webhook plugin's settings page, whose list of events is in its script.
+/// Offers Lockdown's event on the Webhook plugin's settings page, whose list of events is in its script. The
+/// name is not Lockdown's own: Webhook has one event type to spare, and other plugins may need it too.
 /// </summary>
 public sealed class WebhookPageFilter : IAsyncResultFilter
 {
@@ -29,14 +30,14 @@ public sealed class WebhookPageFilter : IAsyncResultFilter
     /// Adds the event to the script.
     /// </summary>
     /// <param name="script">Webhook's script.</param>
-    /// <returns>The script, unchanged if it is not the one Lockdown knows.</returns>
+    /// <returns>The script, unchanged if it is not the one Lockdown knows, or already has the event.</returns>
     public static string AddEvent(string script)
     {
         ArgumentNullException.ThrowIfNull(script);
         var place = script.IndexOf(FirstEvent, StringComparison.Ordinal);
         return place < 0 || script.Contains(OurEvent, StringComparison.Ordinal)
             ? script
-            : script.Insert(place, $"{OurEvent} \"Blocked by Lockdown\", ");
+            : script.Insert(place, $"{OurEvent} \"Plugin Alerts\", ");
     }
 
     /// <inheritdoc />

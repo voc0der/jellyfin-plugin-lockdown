@@ -191,7 +191,7 @@ public sealed class WebhookTests : IDisposable
         var answer = Assert.IsType<ContentResult>(await Open("webhook.js"));
 
         Assert.Equal("text/javascript", answer.ContentType);
-        Assert.Equal(Page.Replace("\"ItemAdded\"", "\"Generic\": \"Blocked by Lockdown\", \"ItemAdded\"", StringComparison.Ordinal), answer.Content);
+        Assert.Equal(Page.Replace("\"ItemAdded\"", "\"Generic\": \"Plugin Alerts\", \"ItemAdded\"", StringComparison.Ordinal), answer.Content);
     }
 
     [Theory]

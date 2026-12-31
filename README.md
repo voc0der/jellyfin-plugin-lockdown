@@ -206,8 +206,8 @@ or a mobile network, gets in as well. API keys do not count as someone signed in
 ## Notifications
 
 With Jellyfin's [Webhook](https://github.com/jellyfin/jellyfin-plugin-webhook) plugin installed, Lockdown can tell you
-when it blocks something. Open **Dashboard > Plugins > Webhook**, add a destination, and tick **Blocked by Lockdown**
-among its notification types. For a service that takes JSON, such as Apprise, use a Generic destination with the request
+when it blocks something. Open **Dashboard > Plugins > Webhook**, add a destination, and tick **Plugin Alerts** among
+its notification types. For a service that takes JSON, such as Apprise, use a Generic destination with the request
 header `Content-Type: application/json` and this template:
 
 ```handlebars
@@ -223,7 +223,8 @@ header `Content-Type: application/json` and this template:
   address for the same reason, is sent once a day. The activity table has the rest.
 - Templates can also use `Module`, `ClientName`, `RemoteEndPoint` (the address), `Item`, `Reason`, `Others` (how many
   other kinds of request were blocked), `ServerName`, `ServerId`, `ServerVersion`, `Timestamp`, `UtcTimestamp` and
-  `Level`. `NotificationType` is `LockdownBlocked`, to tell it apart in a template that other events share.
+  `Level`. `NotificationType` is `LockdownBlocked`, to tell it apart in a template that other events share. Other
+  plugins may send theirs under Plugin Alerts as well.
 - If you remove Lockdown, Webhook keeps its destinations and goes on sending its other events.
 
 ## Good to know

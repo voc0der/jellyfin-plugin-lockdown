@@ -16,7 +16,7 @@ const WEBHOOK = {
 };
 // The one in the README.
 const TEMPLATE = '{"title": "{{{Name}}}", "body": "{{{Description}}}", "type": "warning"}';
-const EVENT = 'Blocked by Lockdown';
+const EVENT = 'Plugin Alerts';
 
 async function webhookPlugin() {
   const folder = join(HARNESS_ROOT, '.cache', 'Webhook_22.0.0.0');
@@ -68,7 +68,7 @@ test('Webhook sends what Lockdown blocks, and goes on without it', async ({ page
     expect(await strangerGets(`${base}/Videos/${'1'.repeat(32)}/stream?static=true`, 'GET', { 'User-Agent': agent })).toBe(401);
     await expect.poll(received, { timeout: 30_000 }).toHaveLength(1);
     const message = JSON.parse((await received())[0]);
-    expect(message).toEqual({ title: EVENT, body: expect.any(String), type: 'warning' });
+    expect(message).toEqual({ title: 'Blocked by Lockdown', body: expect.any(String), type: 'warning' });
     expect(message.body).toMatch(/^Harness TV {2}https\/\/evil\.example everyone at [\d.]+ was refused Unknown item \(Video streams\)\. [A-Z][^.]+\.$/);
   });
 
